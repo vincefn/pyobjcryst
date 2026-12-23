@@ -10,6 +10,7 @@
 #include <ObjCryst/RefinableObj/RefinableObj.h>
 
 #include "nb_release_hooks.hpp"
+#include "nb_intrusive.hpp"
 
 namespace nb = nanobind;
 
@@ -81,6 +82,9 @@ NB_MODULE(_pyobjcryst, m)
     // stdout and saves ObjCrystYYYY-MM-DD_hh-mm-ss.xml to the working
     // directory, even when Python catches it
     ObjCryst::ObjCrystException::verbose = false;
+
+    // The core counter hands off to these callbacks on first Python wrapping.
+    install_intrusive_callbacks();
 
     // General enums, version
     wrap_general(m);

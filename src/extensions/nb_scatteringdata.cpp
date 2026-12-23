@@ -10,6 +10,7 @@
 #include <ObjCryst/CrystVector/CrystVector.h>
 
 #include "helpers_nb.hpp"
+#include "nb_intrusive.hpp"
 
 namespace nb = nanobind;
 using namespace ObjCryst;
@@ -88,9 +89,10 @@ void wrap_scatteringdata(nb::module_& m)
                                    CrystVector_REAL out(mult.numElements());
                                    for (long i = 0; i < mult.numElements(); ++i) out(i) = mult(i);
                                    return crystvec_to_array(out); })
-        .def("GetRadiation",
-             nb::overload_cast<>(&ScatteringData::GetRadiation, nb::const_),
-             nb::rv_policy::reference_internal)
+        .def("GetRadiation", [](ScatteringData& owner) {
+            // Radiation is now heap-owned by C++ and shares its wrapper count.
+            return wrap_intrusive(const_cast<Radiation&>(owner.GetRadiation()));
+        })
         .def("GetRadiationType", &ScatteringData::GetRadiationType)
         .def("GetWavelength",    &_GetWavelength)
         .def("SetIsIgnoringImagScattFact", &ScatteringData::SetIsIgnoringImagScattFact)

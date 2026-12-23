@@ -17,6 +17,7 @@
 #include <ObjCryst/ObjCryst/CIF.h>
 
 #include "helpers_nb.hpp"
+#include "nb_intrusive.hpp"
 
 namespace nb = nanobind;
 using namespace ObjCryst;
@@ -236,9 +237,10 @@ void wrap_powderpattern(nb::module_& m)
              [](PowderPattern& p){ return crystvec_to_array(p.GetPowderPatternX()); })
         .def("GetNbPoint",     &PowderPattern::GetNbPoint)
         .def("GetNbPointUsed", &PowderPattern::GetNbPoint)
-        .def("GetRadiation",
-             nb::overload_cast<>(&PowderPattern::GetRadiation),
-             nb::rv_policy::reference_internal)
+        .def("GetRadiation", [](PowderPattern& owner) {
+            // Radiation is now heap-owned by C++ and shares its wrapper count.
+            return wrap_intrusive(const_cast<Radiation&>(owner.GetRadiation()));
+        })
         .def("GetRadiationType", &PowderPattern::GetRadiationType)
         .def("SetRadiationType", &PowderPattern::SetRadiationType)
         .def("GetWavelength",    &PowderPattern::GetWavelength)

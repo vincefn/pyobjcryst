@@ -192,6 +192,7 @@ install(TARGETS _pyobjcryst LIBRARY DESTINATION pyobjcryst)
 
 # Licenses of the statically linked third-party code ship with the wheel.
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/extern/objcryst/LICENSE.txt"
+              "${OBJCRYST_SRC}/RefinableObj/IntrusiveRef.LICENSE"
         DESTINATION pyobjcryst/licenses/objcryst)
 install(FILES "${CCTBX_SRC}/LICENSE_2_0.txt" "${CCTBX_SRC}/COPYRIGHT_2_0.txt"
         DESTINATION pyobjcryst/licenses/cctbx)

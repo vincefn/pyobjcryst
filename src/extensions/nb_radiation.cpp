@@ -7,6 +7,8 @@
 
 #include <ObjCryst/ObjCryst/ScatteringData.h>
 
+#include "nb_intrusive.hpp"
+
 namespace nb = nanobind;
 using namespace ObjCryst;
 
@@ -16,7 +18,8 @@ double _GetWavelength(Radiation& r) { return r.GetWavelength()(0); }
 
 void wrap_radiation(nb::module_& m)
 {
-    nb::class_<Radiation, RefinableObj>(m, "Radiation")
+    nb::class_<Radiation, RefinableObj>(m, "Radiation",
+        intrusive_holder<Radiation>(), nb::is_weak_referenceable())
         .def(nb::init<>())
         .def("SetRadiationType",      &Radiation::SetRadiationType)
         .def("GetRadiationType",      &Radiation::GetRadiationType)

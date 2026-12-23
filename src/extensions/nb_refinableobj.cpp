@@ -157,6 +157,7 @@ RefinableObj& extractRefinableObjArg(nb::object obj)
     try { return static_cast<RefinableObj&>(nb::cast<ScatteringPowerAtom&>(obj)); } catch (...) {}
     // Non-virtual, but RefinableObj is its second base (non-zero offset).
     try { return static_cast<RefinableObj&>(nb::cast<TextureMarchDollase&>(obj)); } catch (...) {}
+    try { return static_cast<RefinableObj&>(nb::cast<TextureEllipsoid&>(obj)); } catch (...) {}
     // Nothing matched -- let this raise a clear nanobind TypeError rather
     // than silently returning a dangling reference.
     return nb::cast<RefinableObj&>(obj);

@@ -15,6 +15,7 @@
 #include <ObjCryst/RefinableObj/RefinableObj.h>
 
 #include "helpers_nb.hpp"
+#include "nb_intrusive.hpp"
 
 namespace nb = nanobind;
 using namespace ObjCryst;
@@ -147,8 +148,8 @@ void wrap_powderpatterndiffraction(nb::module_& m)
              "powder pattern. Empty for a reflection outside the pattern.")
         .def("X2XCorrPhase", &PowderPatternDiffraction::X2XCorrPhase,
              "Apply the flat-detector displacement correction for this phase's offset.")
-        .def("GetTextureMarchDollase", &GetTextureMarchDollase,
-             nb::rv_policy::reference_internal,
+        .def("GetTextureMarchDollase", [](PowderPatternDiffraction& d) {
+                 return wrap_intrusive(GetTextureMarchDollase(d)); },
              "Return the March-Dollase preferred-orientation correction.")
         ;
 
@@ -157,7 +158,8 @@ void wrap_powderpatterndiffraction(nb::module_& m)
     // base casting cannot handle (same failure mode as the virtual bases in
     // nanobind_migration_notes.md). Register it standalone and forward the
     // RefinableObj surface through T instead.
-    auto texture = nb::class_<TextureMarchDollase>(m, "TextureMarchDollase");
+    auto texture = nb::class_<TextureMarchDollase>(m, "TextureMarchDollase",
+        intrusive_holder<TextureMarchDollase>(), nb::is_weak_referenceable());
     bind_refinableobj_forwarding(texture);
     texture
         .def("AddPhase", &TextureMarchDollase::AddPhase,
@@ -174,4 +176,11 @@ void wrap_powderpatterndiffraction(nb::module_& m)
         .def("GetPhaseK", &TextureMarchDollase::GetPhaseK, nb::arg("i"))
         .def("GetPhaseL", &TextureMarchDollase::GetPhaseL, nb::arg("i"))
         ;
+
+    // Previously reachable only as an unadjusted RefinableObj in registries.
+    // Register the actual address and make this formerly embedded object use
+    // the same refcount as the March-Dollase correction.
+    auto ellipsoid = nb::class_<TextureEllipsoid>(m, "TextureEllipsoid",
+        intrusive_holder<TextureEllipsoid>(), nb::is_weak_referenceable());
+    bind_refinableobj_forwarding(ellipsoid);
 }
