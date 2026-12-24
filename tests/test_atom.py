@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 """Lifetime tests for Atom and its ScatteringPower (see issue #123).
 
-An Atom keeps its ScatteringPower alive with a C++ reference, which is also
-a reference to the Python object.
+An Atom keeps its ScatteringPower alive with a C++ reference, which is
+also a reference to the Python object.
 """
 
 import gc

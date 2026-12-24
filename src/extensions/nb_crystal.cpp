@@ -155,11 +155,9 @@ void _ImportCrystalFromCIF(Crystal& cryst, nb::object input,
         oneScatteringPowerPerElement, connectAtoms, &cryst);
 }
 
-// Returns the last Crystal of the CIF. The others can only be found in
-// gCrystalRegistry, so they are kept alive.
-ObjCryst::ref<RefinableObj> _CreateCrystalFromCIF(nb::object input,
-                                        const bool oneScatteringPowerPerElement = false,
-                                        const bool connectAtoms = false)
+ObjCryst::ref<Crystal> _CreateCrystalFromCIF(nb::object input,
+                                             const bool oneScatteringPowerPerElement = false,
+                                             const bool connectAtoms = false)
 {
     MuteObjCrystUserInfo muzzle;
     CaptureStdOut gag;
@@ -171,12 +169,9 @@ ObjCryst::ref<RefinableObj> _CreateCrystalFromCIF(nb::object input,
     const auto& roots = loaded.GetRefinableRoots();
     if (roots.empty())
         throw ObjCrystException("Cannot create crystal from CIF");
-    for (const auto& root : roots) {
+    for (const auto& root : roots)
         dynamic_cast<Crystal&>(*root).SetReuseScatteringPowers(true);
-        publish_root(*root);
-        if (root != roots.back()) keep_loaded(root);
-    }
-    return roots.back();
+    return publish_last<Crystal>(roots);
 }
 
 } // namespace
@@ -239,7 +234,7 @@ void wrap_crystal(nb::module_& m)
              })
         .def("GetMasterClockScatteringPower", &Crystal::GetMasterClockScatteringPower,
              nb::rv_policy::reference_internal)
-        .def("GetScatteringComponentList", 
+        .def("GetScatteringComponentList",
              [](Crystal& c){ return scattcomplist_to_pylist(c.GetScatteringComponentList()); })
         .def("GetClockScattCompList", &Crystal::GetClockScattCompList,
              nb::rv_policy::reference_internal)

@@ -4,10 +4,11 @@
 
 **Changed:**
 
-* Radiation and texture correction objects share their native ObjCryst and
-  Python reference count. Retained objects preserve wrapper identity and
-  can outlive the containing powder pattern or single-crystal diffraction
-  data. This is the first Python-facing stage of ObjCryst issue #107.
+* Python and ObjCryst++ now share one reference counter for all objects, which always have a unique Python wrapper (ObjCryst issue #107).
+* Objects removed from their parent, or outliving it, stay valid. Accessing the deleted parent raises an ``ObjCrystException``.
+* Accessing the value of a parameter which was deleted with its object raises an ``ObjCrystException`` instead of a ``TypeError``.
+* An error while loading an XML file no longer leaves partially loaded objects.
+* Building requires nanobind 3.1 or later.
 
 **Deprecated:**
 
@@ -19,7 +20,7 @@
 
 **Fixed:**
 
-* <news item>
+* Reference cycles and memory leaks between objects used from both Python and C++.
 
 **Security:**
 

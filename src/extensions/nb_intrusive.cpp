@@ -18,16 +18,17 @@ using namespace ObjCryst;
 namespace {
 
 // Objects can be released after the end of Python, e.g. by static variables.
+// Py_IsInitialized() is false too early: modules are cleared after that.
 void inc_ref_py(PyObject* obj) noexcept
 {
-    if (!Py_IsInitialized()) return;
+    if (!nb::is_alive()) return;
     nb::gil_scoped_acquire gil;
     Py_INCREF(obj);
 }
 
 void dec_ref_py(PyObject* obj) noexcept
 {
-    if (!Py_IsInitialized()) return;
+    if (!nb::is_alive()) return;
     nb::gil_scoped_acquire gil;
     Py_DECREF(obj);
 }

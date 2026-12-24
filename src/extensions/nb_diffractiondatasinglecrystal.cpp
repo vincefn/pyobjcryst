@@ -18,9 +18,7 @@ using namespace ObjCryst;
 
 namespace {
 
-// Returns the last data set of the CIF. The others can only be found in
-// gDiffractionDataSingleCrystalRegistry, so they are kept alive.
-ObjCryst::ref<RefinableObj> _CreateSingleCrystalDataFromCIF(nb::object input, Crystal& cryst)
+ObjCryst::ref<DiffractionDataSingleCrystal> _CreateSingleCrystalDataFromCIF(nb::object input, Crystal& cryst)
 {
     MuteObjCrystUserInfo muzzle;
     CaptureStdOut gag;
@@ -32,11 +30,7 @@ ObjCryst::ref<RefinableObj> _CreateSingleCrystalDataFromCIF(nb::object input, Cr
     const auto& roots = loaded.GetRefinableRoots();
     if (roots.empty())
         throw ObjCrystException("Cannot create single crystal diffraction data from CIF");
-    for (const auto& root : roots) {
-        publish_root(*root);
-        if (root != roots.back()) keep_loaded(root);
-    }
-    return roots.back();
+    return publish_last<DiffractionDataSingleCrystal>(roots);
 }
 
 void _setIobs(DiffractionDataSingleCrystal& diff, nb::object iobs)

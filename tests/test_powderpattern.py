@@ -765,7 +765,8 @@ def test_delete_phase(
 
 
 def assert_par_invalidated(par):
-    """Assert that the value of the RefinablePar can no longer be used."""
+    """Assert that the value of the RefinablePar can no longer be
+    used."""
     assert par.GetName()
     with pytest.raises(ObjCrystException, match="no longer available"):
         par.GetValue()

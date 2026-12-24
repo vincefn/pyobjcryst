@@ -42,8 +42,9 @@ void _KeepAtoms(nb::handle self, nb::handle atoms)
 void _AddAtomSMBL(StretchModeBondLength& mode, MolAtom& a)
 { mode.mvTranslatedAtomList.insert(&a); }
 
-void _AddAtomsSMBL(nb::handle self, nb::list l)
+void _AddAtomsSMBL(nb::handle self, nb::object atoms)
 {
+    nb::list l(atoms);
     StretchModeBondLength& mode = nb::cast<StretchModeBondLength&>(self);
     _KeepAtoms(self, l);
     for (auto h : l) mode.mvTranslatedAtomList.insert(&nb::cast<MolAtom&>(h));
@@ -62,8 +63,9 @@ template<class T>
 void _AddAtom(T& mode, MolAtom& a) { mode.mvRotatedAtomList.insert(&a); }
 
 template<class T>
-void _AddAtoms(nb::handle self, nb::list l)
+void _AddAtoms(nb::handle self, nb::object atoms)
 {
+    nb::list l(atoms);
     T& mode = nb::cast<T&>(self);
     _KeepAtoms(self, l);
     for (auto h : l) mode.mvRotatedAtomList.insert(&nb::cast<MolAtom&>(h));

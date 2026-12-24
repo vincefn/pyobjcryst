@@ -27,9 +27,7 @@ struct PyPowderPattern : PowderPattern {
 
 namespace {
 
-// Returns the last PowderPattern of the CIF. The others can only be found in
-// gPowderPatternRegistry, so they are kept alive.
-ObjCryst::ref<RefinableObj> _CreatePowderPatternFromCIF_file(nb::object input)
+ObjCryst::ref<PowderPattern> _CreatePowderPatternFromCIF_file(nb::object input)
 {
     MuteObjCrystUserInfo muzzle;
     CaptureStdOut gag;
@@ -40,11 +38,7 @@ ObjCryst::ref<RefinableObj> _CreatePowderPatternFromCIF_file(nb::object input)
     const auto& roots = loaded.GetRefinableRoots();
     if (roots.empty())
         throw ObjCrystException("Cannot create powder pattern from CIF");
-    for (const auto& root : roots) {
-        publish_root(*root);
-        if (root != roots.back()) keep_loaded(root);
-    }
-    return roots.back();
+    return publish_last<PowderPattern>(roots);
 }
 
 PowderPattern* _CreatePowderPatternFromCIF_obj(nb::object input, PowderPattern& pp)
