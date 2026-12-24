@@ -58,19 +58,6 @@ protected:
     void InitRefParList() override {}
 };
 
-namespace {
-
-nb::list _GetScatteringComponentList(Scatterer& s)
-{
-    const ScatteringComponentList& scl = s.GetScatteringComponentList();
-    nb::list l;
-    for (int i = 0; i < scl.GetNbComponent(); ++i)
-        l.append(nb::cast(scl(i)));
-    return l;
-}
-
-} // namespace
-
 void wrap_scatterer(nb::module_& m)
 {
     m.attr("refpartype_scatt")                       = gpRefParTypeScatt;
@@ -89,7 +76,7 @@ void wrap_scatterer(nb::module_& m)
     m.attr("refpartype_scatt_occup")                 = gpRefParTypeScattOccup;
     m.attr("gScattererRegistry")                     = &gScattererRegistry;
 
-    nb::class_<Scatterer, PyScatterer> cls(m, "Scatterer");
+    nb::class_<Scatterer, PyScatterer> cls(m, "Scatterer", intrusive_holder<Scatterer>(), nb::is_weak_referenceable());
     cls
         .def("GetX",         &Scatterer::GetX)
         .def("GetY",         &Scatterer::GetY)
@@ -102,13 +89,13 @@ void wrap_scatterer(nb::module_& m)
         .def("GetClockScatterer",
              nb::overload_cast<>(&Scatterer::GetClockScatterer),
              nb::rv_policy::reference_internal)
-        .def("SetCrystal", &Scatterer::SetCrystal, nb::keep_alive<1,2>())
+        .def("SetCrystal", &Scatterer::SetCrystal)
         .def("GetCrystal",
-             nb::overload_cast<>(&Scatterer::GetCrystal),
-             nb::rv_policy::reference_internal)
+             nb::overload_cast<>(&Scatterer::GetCrystal))
         .def("GetNbComponent",            &Scatterer::GetNbComponent)
         .def("GetComponentName",          &Scatterer::GetComponentName)
-        .def("GetScatteringComponentList",&_GetScatteringComponentList)
+        .def("GetScatteringComponentList",
+             [](Scatterer& s){ return scattcomplist_to_pylist(s.GetScatteringComponentList()); })
         .def("Print",                     &Scatterer::Print)
         .def("__str__",   [](const Scatterer& s){ return obj_str(s); })
         .def_prop_rw("X",         &Scatterer::GetX,         &Scatterer::SetX)
@@ -121,7 +108,7 @@ void wrap_scatterer(nb::module_& m)
         .def("GetClassName",[](Scatterer& s) -> std::string { return s.GetClassName(); })
         .def("GetNbPar",    [](Scatterer& s) { return s.GetNbPar(); })
         .def("GetPar",      [](Scatterer& s, const std::string& name) -> RefinablePar& {
-                                return s.GetPar(name); }, nb::rv_policy::reference_internal)
+                                return s.GetPar(name); })
         .def("GetPar",      [](Scatterer& s, long i) -> RefinablePar& {
                                 return s.GetPar(i); }, nb::rv_policy::reference_internal)
         // NB: parameter is Scatterer&, not PyScatterer& -- this must work on

@@ -909,8 +909,8 @@ def make_chain_molecule():
 def test_remove_atom_keeps_held_wrappers_valid():
     # Test RemoveAtom while Python holds the atom, its restraints and its
     # coordinate parameter
-    # Expected: The atom and restraints stay usable, the coordinate
-    # parameter is invalidated, and the molecule is updated.
+    # Expected: The atom and restraints stay usable, the value of the
+    # coordinate parameter is not available any more, and the molecule is updated.
     crystal, m = make_chain_molecule()
     atom = m.GetAtom(1)
     bond = m.GetBond(0)
@@ -920,9 +920,8 @@ def test_remove_atom_keeps_held_wrappers_valid():
     m.RemoveAtom(atom)
     assert (m.GetNbAtoms(), m.GetNbBonds(), m.GetNbBondAngles()) == (4, 2, 1)
     assert m.GetNbDihedralAngles() == 0
-    with pytest.warns(RuntimeWarning, match="uninitialized"):
-        with pytest.raises(TypeError):
-            xpar.GetValue()
+    with pytest.raises(ObjCrystException, match="no longer available"):
+        xpar.GetValue()
     m.RemoveBond(m.GetBond(0))
     m.RemoveAtom(0)
     del crystal, m

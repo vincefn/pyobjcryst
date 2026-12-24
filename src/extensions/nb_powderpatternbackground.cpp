@@ -36,7 +36,7 @@ void wrap_powderpatternbackground(nb::module_& m)
 {
     m.attr("refpartype_scattdata_background") = gpRefParTypeScattDataBackground;
 
-    nb::class_<PowderPatternBackground, PowderPatternComponent>(m, "PowderPatternBackground")
+    nb::class_<PowderPatternBackground, PowderPatternComponent>(m, "PowderPatternBackground", intrusive_holder<PowderPatternBackground>())
         .def("GetPowderPatternCalc",
              [](PowderPatternBackground& b){ return crystvec_to_array(b.GetPowderPatternCalc()); })
         .def("ImportUserBackground", &PowderPatternBackground::ImportUserBackground,

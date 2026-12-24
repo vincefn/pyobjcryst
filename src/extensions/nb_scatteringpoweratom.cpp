@@ -42,7 +42,7 @@ void wrap_scatteringpoweratom(nb::module_& m)
     // rebound below (not inherited via nanobind), matching the working
     // Atom/Scatterer pattern elsewhere in this codebase. Do not add
     // ScatteringPower here without re-verifying against that virtual base.
-    nb::class_<ScatteringPowerAtom> cls(m, "ScatteringPowerAtom");
+    nb::class_<ScatteringPowerAtom> cls(m, "ScatteringPowerAtom", intrusive_holder<ScatteringPowerAtom>(), nb::is_weak_referenceable());
     cls
         .def(nb::init<const ScatteringPowerAtom&>())
         .def(nb::init<const std::string&, const std::string&, const REAL>(),
@@ -79,9 +79,9 @@ void wrap_scatteringpoweratom(nb::module_& m)
         .def("Print",       [](ScatteringPowerAtom& sp) { sp.Print(); })
         .def("GetNbPar",    [](ScatteringPowerAtom& sp) { return sp.GetNbPar(); })
         .def("GetPar",      [](ScatteringPowerAtom& sp, const std::string& n) -> RefinablePar& {
-                                return sp.GetPar(n); }, nb::rv_policy::reference_internal)
+                                return sp.GetPar(n); })
         .def("GetPar",      [](ScatteringPowerAtom& sp, long i) -> RefinablePar& {
-                                return sp.GetPar(i); }, nb::rv_policy::reference_internal)
+                                return sp.GetPar(i); })
         .def("__str__",     [](ScatteringPowerAtom& sp) -> std::string { return std::string(sp.GetName()); })
         .def_prop_rw("Biso",
              [](ScatteringPowerAtom& sp) { return (double)sp.GetBiso(); },

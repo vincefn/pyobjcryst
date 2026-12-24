@@ -1,9 +1,8 @@
 #!/usr/bin/env python
 """Lifetime tests for Atom and its ScatteringPower (see issue #123).
 
-An Atom only stores a raw pointer to its ScatteringPower and calls
-``DeRegisterClient`` on it in its destructor, so the Python Atom must keep
-the Python ScatteringPower alive.
+An Atom keeps its ScatteringPower alive with a C++ reference, which is
+also a reference to the Python object.
 """
 
 import gc
@@ -49,14 +48,15 @@ def test_init_keeps_scattering_power_alive():
     assert symbol == "O"
 
 
-def test_copy_constructor_keeps_original_alive():
+def test_copy_constructor_keeps_scattering_power_alive():
     sp = ScatteringPowerAtom("Ni", "Ni")
     atom = Atom(0, 0, 0, "Ni", sp)
-    before = _refcount(atom)
+    before = _refcount(sp)
     copy = Atom(atom)
-    delta = _refcount(atom) - before
+    delta = _refcount(sp) - before
+    del atom
     symbol = copy.GetScatteringPower().GetSymbol()
-    del copy, atom
+    del copy
     assert delta >= 1
     assert symbol == "Ni"
 

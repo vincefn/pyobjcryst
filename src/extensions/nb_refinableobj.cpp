@@ -3,10 +3,8 @@
  *
  * Changes from ObjCryst::RefinableObj:
  * - XMLOutput and XMLInput accept python file-like objects or strings
- * - SetDeleteRefParInDestructor(false) called by AddPar, since an added
- *   parameter may be shared with another object
- * - Wrappers of parameters deleted by ObjCryst are invalidated by the
- *   release hooks (nb_release_hooks.cpp)
+ * - A parameter kept in Python after the end of the object it belongs to can
+ *   still be used, but accessing its value raises an ObjCrystException
  * - GetParamSet returns a copy
  * - RemovePar returns None
  */
@@ -73,13 +71,11 @@ namespace {
 void _AddPar(RefinableObj& obj, RefinablePar* p)
 {
     obj.AddPar(p);
-    obj.SetDeleteRefParInDestructor(0);
 }
 
 void _AddParObj(RefinableObj& obj, nb::object o, const bool copyParam = false)
 {
     obj.AddPar(extractRefinableObjArg(o), copyParam);
-    obj.SetDeleteRefParInDestructor(0);
 }
 
 RefinablePar& _GetParLong(RefinableObj& obj, const long i)
@@ -169,7 +165,8 @@ void wrap_refinableobj(nb::module_& m)
     m.attr("gRefinableObjRegistry") = &gRefinableObjRegistry;
     m.attr("gTopRefinableObjRegistry") = &gTopRefinableObjRegistry;
 
-    nb::class_<RefinableObj, PyRefinableObj>(m, "RefinableObj")
+    nb::class_<RefinableObj, PyRefinableObj>(m, "RefinableObj",
+        intrusive_holder<RefinableObj>(), nb::is_weak_referenceable())
         .def(nb::init<>())
         .def(nb::init<bool>())
         /* Parameter management */
@@ -189,13 +186,12 @@ void wrap_refinableobj(nb::module_& m)
         .def("GetNbPar",          &RefinableObj::GetNbPar)
         .def("GetNbParNotFixed",  &RefinableObj::GetNbParNotFixed)
         .def("GetPar",
-             &_GetParLong,    nb::rv_policy::reference_internal)
+             &_GetParLong)
         .def("GetPar",
-             &_GetParString,  nb::rv_policy::reference_internal)
-        .def("GetParNotFixed", &_GetParNotFixed, nb::rv_policy::reference_internal)
-        .def("AddPar", &_AddPar,    nb::arg("par"), nb::keep_alive<1,2>())
-        .def("AddPar", &_AddParObj, nb::arg("newRefParList"), nb::arg("copyParam") = false,
-             nb::keep_alive<1,2>())
+             &_GetParString)
+        .def("GetParNotFixed", &_GetParNotFixed)
+        .def("AddPar", &_AddPar,    nb::arg("par"))
+        .def("AddPar", &_AddParObj, nb::arg("newRefParList"), nb::arg("copyParam") = false)
         .def("RemovePar", &_RemovePar)
         /* Parameter sets */
         .def("CreateParamSet", &RefinableObj::CreateParamSet,
@@ -252,7 +248,7 @@ void wrap_refinableobj(nb::module_& m)
              nb::rv_policy::reference_internal)
         .def("GetClockMaster",          &RefinableObj::GetClockMaster,
              nb::rv_policy::reference_internal)
-        .def("AddRestraint",   &RefinableObj::AddRestraint,  nb::keep_alive<1,2>())
+        .def("AddRestraint",   &RefinableObj::AddRestraint)
         .def("RemoveRestraint",&RefinableObj::RemoveRestraint)
         /* Virtual methods */
         .def("GetClassName",  &RefinableObj::GetClassName)

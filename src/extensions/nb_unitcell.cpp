@@ -85,7 +85,7 @@ void wrap_unitcell(nb::module_& m)
     m.attr("refpartype_unitcell_length") = gpRefParTypeUnitCellLength;
     m.attr("refpartype_unitcell_angle")  = gpRefParTypeUnitCellAngle;
 
-    nb::class_<UnitCell, RefinableObj>(m, "UnitCell")
+    nb::class_<UnitCell, RefinableObj>(m, "UnitCell", intrusive_holder<UnitCell>())
         .def(nb::init<>())
         .def(nb::init<const double, const REAL, const double, const std::string&>())
         .def(nb::init<const double, const REAL, const double,

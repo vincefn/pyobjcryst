@@ -18,20 +18,19 @@ using namespace ObjCryst;
 
 namespace {
 
-DiffractionDataSingleCrystal* _CreateSingleCrystalDataFromCIF(nb::object input, Crystal& cryst)
+ObjCryst::ref<DiffractionDataSingleCrystal> _CreateSingleCrystalDataFromCIF(nb::object input, Crystal& cryst)
 {
     MuteObjCrystUserInfo muzzle;
     CaptureStdOut gag;
     std::string s = read_pyfile_to_string(input);
     std::istringstream in(s);
     ObjCryst::CIF cif(in);
-    int idx0 = gDiffractionDataSingleCrystalRegistry.GetNb();
-    ObjCryst::DiffractionDataSingleCrystal* d =
-        ObjCryst::CreateSingleCrystalDataFromCIF(cif, &cryst);
-    gag.release(); muzzle.release();
-    if (gDiffractionDataSingleCrystalRegistry.GetNb() == idx0)
+    const LoadedObjects loaded =
+        CreateOwnedSingleCrystalDataFromCIF(cif, {ObjCryst::ref<RefinableObj>(&cryst)});
+    const auto& roots = loaded.GetRefinableRoots();
+    if (roots.empty())
         throw ObjCrystException("Cannot create single crystal diffraction data from CIF");
-    return d;
+    return publish_last<DiffractionDataSingleCrystal>(roots);
 }
 
 void _setIobs(DiffractionDataSingleCrystal& diff, nb::object iobs)
@@ -79,10 +78,9 @@ void wrap_diffractiondatasinglecrystal(nb::module_& m)
 {
     m.attr("gDiffractionDataSingleCrystalRegistry") = &gDiffractionDataSingleCrystalRegistry;
 
-    nb::class_<DiffractionDataSingleCrystal, ScatteringData>(m, "DiffractionDataSingleCrystal")
+    nb::class_<DiffractionDataSingleCrystal, ScatteringData>(m, "DiffractionDataSingleCrystal", intrusive_holder<DiffractionDataSingleCrystal>())
         .def(nb::init<Crystal&, const bool>(),
-             nb::arg("cryst"), nb::arg("regist") = true,
-             nb::keep_alive<1,2>())
+             nb::arg("cryst"), nb::arg("regist") = true)
         .def("GetIcalc",  [](DiffractionDataSingleCrystal& d){ return crystvec_to_array(d.GetIcalc()); })
         .def("GetIobs",   [](DiffractionDataSingleCrystal& d){ return crystvec_to_array(d.GetIobs()); })
         .def("GetSigma",  [](DiffractionDataSingleCrystal& d){ return crystvec_to_array(d.GetSigma()); })
@@ -118,7 +116,5 @@ void wrap_diffractiondatasinglecrystal(nb::module_& m)
         ;
 
     m.def("CreateSingleCrystalDataFromCIF", &_CreateSingleCrystalDataFromCIF,
-          nb::arg("file"), nb::arg("crystal"),
-          nb::keep_alive<0,2>(),
-          nb::rv_policy::take_ownership);
+          nb::arg("file"), nb::arg("crystal"));
 }

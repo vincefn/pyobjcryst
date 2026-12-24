@@ -117,9 +117,9 @@ void wrap_globaloptim(nb::module_& m)
         .def("GetLogLikelihood",  &MonteCarloObj::GetLogLikelihood)
         .def("StopAfterCycle",    &MonteCarloObj::StopAfterCycle)
         .def("AddRefinableObj",   &_AddRefinableObj,
-             nb::arg("obj"), nb::keep_alive<1,2>())
+             nb::arg("obj"))
         .def("GetFullRefinableObj", &MonteCarloObj::GetFullRefinableObj,
-             nb::arg("rebuild") = true, nb::rv_policy::reference_internal)
+             nb::arg("rebuild") = true)
         .def("GetName",      &MonteCarloObj::GetName)
         .def("SetName",      &MonteCarloObj::SetName)
         .def("GetClassName", &MonteCarloObj::GetClassName)

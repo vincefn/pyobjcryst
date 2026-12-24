@@ -1,7 +1,7 @@
 """Lifetime regressions for ObjCryst's shared native/Python counter.
 
-These tests exercise production crystallography classes, not the standalone
-counter fixture in the C++ repository.
+These tests exercise production crystallography classes, not the
+standalone counter fixture in the C++ repository.
 """
 
 import gc
@@ -91,8 +91,12 @@ def test_texture_registry_adjusts_pointer_and_detached_lifetime():
     pattern.SetPowderPatternObs(np.ones_like(x))
     d = pattern.AddPowderPatternDiffraction(crystal)
     registry = d.GetSubObjRegistry()
-    texture = next(obj for obj in registry if isinstance(obj, TextureMarchDollase))
-    ellipsoid = next(obj for obj in registry if isinstance(obj, TextureEllipsoid))
+    texture = next(
+        obj for obj in registry if isinstance(obj, TextureMarchDollase)
+    )
+    ellipsoid = next(
+        obj for obj in registry if isinstance(obj, TextureEllipsoid)
+    )
     assert texture is d.GetTextureMarchDollase()
     i = next(i for i, obj in enumerate(registry) if obj is texture)
     assert registry[i] is texture

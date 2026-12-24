@@ -16,7 +16,7 @@ using namespace ObjCryst;
 
 void wrap_globalscatteringpower(nb::module_& m)
 {
-    nb::class_<GlobalScatteringPower> cls(m, "GlobalScatteringPower", nb::is_final());
+    nb::class_<GlobalScatteringPower> cls(m, "GlobalScatteringPower", intrusive_holder<GlobalScatteringPower>(), nb::is_weak_referenceable(), nb::is_final());
     cls
         .def(nb::init<>())
         .def(nb::init<const ZScatterer&>())
