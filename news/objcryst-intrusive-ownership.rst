@@ -5,7 +5,8 @@
 **Changed:**
 
 * Python and ObjCryst++ now share one reference counter for all objects, which always have a unique Python wrapper (ObjCryst issue #107).
-* Objects removed from their parent, or outliving it, stay valid. Accessing the deleted parent raises an ``ObjCrystException``.
+* Objects removed from their parent stay valid. A part used in Python keeps its parent, as before.
+* ``sys.getrefcount()`` no longer includes the references from C++.
 * Accessing the value of a parameter which was deleted with its object raises an ``ObjCrystException`` instead of a ``TypeError``.
 * An error while loading an XML file no longer leaves partially loaded objects.
 * Building requires nanobind 3.1 or later.

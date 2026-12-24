@@ -2,7 +2,7 @@
 """Lifetime tests for Atom and its ScatteringPower (see issue #123).
 
 An Atom keeps its ScatteringPower alive with a C++ reference, which is
-also a reference to the Python object.
+also keeps the Python object.
 """
 
 import gc
@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 import textwrap
+import weakref
 
 import pytest
 
@@ -17,48 +18,39 @@ from pyobjcryst.atom import Atom
 from pyobjcryst.scatteringpower import ScatteringPowerAtom
 
 
-def _refcount(obj):
-    gc.collect()
-    return sys.getrefcount(obj)
-
-
-# The refcount tests below never let a ScatteringPower die before its Atom,
-# so that they fail cleanly (instead of crashing pytest) without the fix.
-
-
 def test_constructor_keeps_scattering_power_alive():
     sp = ScatteringPowerAtom("Ni", "Ni")
-    before = _refcount(sp)
+    ref = weakref.ref(sp)
     atom = Atom(0, 0, 0, "Ni", sp)
-    delta = _refcount(sp) - before
+    del sp
+    gc.collect()
+    assert atom.GetScatteringPower() is ref()
     del atom
-    assert delta >= 1
+    assert ref() is None
 
 
 def test_init_keeps_scattering_power_alive():
     sp1 = ScatteringPowerAtom("Ni", "Ni")
     sp2 = ScatteringPowerAtom("O", "O")
+    refs = [weakref.ref(sp1), weakref.ref(sp2)]
     atom = Atom(0, 0, 0, "Ni", sp1)
-    before = _refcount(sp2)
     atom.Init(0.1, 0.2, 0.3, "O", sp2)
-    delta = _refcount(sp2) - before
-    symbol = atom.GetScatteringPower().GetSymbol()
-    del atom
-    assert delta >= 1
-    assert symbol == "O"
+    del sp1, sp2
+    gc.collect()
+    assert refs[0]() is None
+    assert atom.GetScatteringPower() is refs[1]()
+    assert atom.GetScatteringPower().GetSymbol() == "O"
 
 
 def test_copy_constructor_keeps_scattering_power_alive():
     sp = ScatteringPowerAtom("Ni", "Ni")
+    ref = weakref.ref(sp)
     atom = Atom(0, 0, 0, "Ni", sp)
-    before = _refcount(sp)
     copy = Atom(atom)
-    delta = _refcount(sp) - before
-    del atom
-    symbol = copy.GetScatteringPower().GetSymbol()
-    del copy
-    assert delta >= 1
-    assert symbol == "Ni"
+    del atom, sp
+    gc.collect()
+    assert copy.GetScatteringPower() is ref()
+    assert copy.GetScatteringPower().GetSymbol() == "Ni"
 
 
 @pytest.mark.parametrize(

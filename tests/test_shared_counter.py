@@ -199,8 +199,7 @@ def test_molecule_released_by_counter(no_gc, keep):
         del crystal
     else:
         del crystal
-        assert refs[0]() is None
-        assert all(r() is not None for r in refs[1:])
+        assert all(r() is not None for r in refs)
         del mol
     assert [r() for r in refs] == [None] * len(refs)
 
@@ -286,39 +285,89 @@ def test_cif_crystal_released(no_gc):
 # --- Retained objects stay valid
 
 
-def test_children_outlive_their_parents(no_gc):
+def test_parts_keep_their_parents(no_gc):
     crystal, mol = make_molecule()
+    refs = [weakref.ref(crystal), weakref.ref(mol)]
     atom = mol.GetAtom("C0")
-    bond = mol.GetBond(0)
-    par = mol.GetPar(0)
-    del crystal
-    with pytest.raises(ObjCrystException):
-        mol.GetCrystal()
-    del mol
-    assert atom.GetName() == "C0"
-    assert atom.X == pytest.approx(0)
-    assert atom.GetScatteringPower().GetSymbol() == "C"
-    assert bond.GetAtom1() is atom
-    assert bond.GetAtom2().GetName() == "C1"
-    with pytest.raises(ObjCrystException):
-        atom.GetMolecule()
-    with pytest.raises(ObjCrystException):
-        par.GetValue()
+    del crystal, mol
+    assert atom.GetMolecule() is refs[1]()
+    assert atom.GetMolecule().GetCrystal() is refs[0]()
+    bond = atom.GetMolecule().GetBond(0)
+    del atom
+    assert bond.GetAtom1().GetName() == "C0"
+    par = refs[1]().GetPar(0)
+    del bond
+    assert par.GetValue() == pytest.approx(0)
+    # Everything is released with the last part
+    del par
+    assert [r() for r in refs] == [None, None]
 
 
-def test_components_outlive_powder_pattern(no_gc):
+def test_components_keep_powder_pattern(no_gc):
+    pattern = make_pattern(make_crystal())[0]
+    ref = weakref.ref(pattern)
+    diffraction = pattern.GetPowderPatternComponent(1)
+    del pattern
+    assert diffraction.GetParentPowderPattern() is ref()
+    assert len(diffraction.GetPowderPatternCalc()) == 501
+    del diffraction
+    assert ref() is None
+    phases = make_pattern(make_crystal())[0].get_crystalline_components()
+    assert phases[0].GetNbReflBelowMaxSinThetaOvLambda() > 0
+
+
+def test_part_moved_to_another_parent(no_gc):
+    first, second = make_crystal(), Crystal(9, 9, 9, "P1")
+    refs = [weakref.ref(first), weakref.ref(second)]
+    atom = first.GetScatt(0)
+    first.RemoveScatterer(atom)
+    second.AddScatteringPower(atom.GetScatteringPower())
+    second.AddScatterer(atom)
+    atom = second.GetScatt(0)
+    del first, second
+    assert refs[0]() is None
+    assert atom.GetCrystal() is refs[1]()
+    del atom
+    assert refs[1]() is None
+
+
+def test_cycle_of_parent_and_part():
+    # Only the garbage collector can release these
     crystal = make_crystal()
-    pattern, background, diffraction = make_pattern(crystal)
-    ref = weakref.ref(crystal)
-    del pattern, crystal
-    assert background.GetClassName() == "PowderPatternBackground"
-    with pytest.raises(ObjCrystException):
-        background.GetParentPowderPattern()
-    with pytest.raises(ObjCrystException):
-        diffraction.GetParentPowderPattern()
-    # The diffraction phase keeps its crystal
-    assert diffraction.GetCrystal() is ref()
-    assert diffraction.GetCrystal().GetNbScatterer() == 1
+    crystal.first = crystal.GetScatt(0)
+    pattern = make_pattern(crystal)[0]
+    pattern.phases = pattern.get_crystalline_components()
+    refs = [weakref.ref(crystal), weakref.ref(pattern)]
+    del crystal, pattern
+    gc.collect()
+    assert [r() for r in refs] == [None, None]
+
+
+def test_python_subclass_used_again_from_cpp():
+    deleted = []
+
+    class MyPower(ScatteringPowerAtom):
+        def __del__(self):
+            deleted.append(self.tag)
+
+    crystal = Crystal(5, 6, 7, "P1")
+    power = MyPower("C", "C")
+    power.tag = 0
+    power.me = power
+    crystal.AddScatteringPower(power)
+    for i in range(4):
+        del power
+        gc.collect()
+        power = crystal.GetScatteringPower("C")
+        assert type(power) is MyPower
+        assert power.me is power
+        assert power.tag == i
+        power.tag += 1
+    power.me = None
+    del power
+    assert not deleted
+    del crystal
+    assert deleted == [4]
 
 
 def test_removed_molecule_parts_stay_valid():
@@ -377,9 +426,6 @@ def test_stretch_modes_keep_the_molecule(no_gc):
     length.Stretch(0.1)
     torsion.Stretch(0.1)
     del mol, crystal, c0, c1, c2
-    # The coordinates of the molecule cannot change without its crystal
-    with pytest.raises(ObjCrystException):
-        length.Stretch(0.1)
     assert {a.GetName() for a in length.GetAtoms()} == {"C1", "C2"}
     assert ref() is not None
     del length, torsion
@@ -402,9 +448,10 @@ def test_z_scatterer_and_molecule_from_z_matrix(no_gc):
     refs = [weakref.ref(crystal), weakref.ref(z), weakref.ref(mol)]
     assert mol.GetCrystal() is crystal
     del crystal
-    assert refs[0]() is None
     assert z.GetNbComponent() == mol.GetNbAtoms() == 17
-    del z, mol
+    del mol
+    assert z.GetCrystal() is refs[0]()
+    del z
     assert [r() for r in refs] == [None] * 3
 
 

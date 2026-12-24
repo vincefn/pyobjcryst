@@ -1,10 +1,16 @@
 /*
  * pyobjcryst nanobind port — reference counting shared by C++ and Python
  *
- * Objects derived from ObjCryst::IntrusiveBase have a single counter: once an
- * object has a Python wrapper, each ObjCryst::ref<T> is a reference to this
- * wrapper. An object and its wrapper therefore live as long as Python or
- * another C++ object uses them, without nb::keep_alive or a return policy.
+ * Objects derived from ObjCryst::IntrusiveBase live as long as Python or another
+ * C++ object uses them, and keep the same wrapper, without nb::keep_alive or a
+ * return policy.
+ *
+ * The references of C++ to a wrapped object are counted apart from those of
+ * Python, so we know when Python stops using a wrapper. If C++ still uses the
+ * object, the wrapper then sleeps: C++ keeps it with a single Python reference.
+ * While it is used by Python (awake), the wrapper of an atom, bond, phase,
+ * parameter... also keeps its parent. It drops it when it goes to sleep, so this
+ * makes no cycle with the reference of the parent to its part.
  *
  * This header must be included in every file which binds these types, since
  * it changes how they are converted to Python.
@@ -26,7 +32,12 @@ void install_intrusive_callbacks();
 // the registered type closest to the dynamic type. An object without any owner
 // (local variable, class member) is refused, unless new_object is true.
 // Returns nullptr with a Python exception set in case of error.
-PyObject* wrap_intrusive(const ObjCryst::IntrusiveBase& obj, bool new_object) noexcept;
+// self is the object whose method returns obj, or nullptr.
+PyObject* wrap_intrusive(const ObjCryst::IntrusiveBase& obj, bool new_object,
+                         PyObject* self = nullptr) noexcept;
+
+// Associate an object with its new wrapper
+void associate_wrapper(ObjCryst::IntrusiveBase& obj, PyObject* wrapper) noexcept;
 
 // Class annotation, needed for each bound class: T* is then the exact address
 // used by nanobind, even if IntrusiveBase is reached through a virtual base.
@@ -35,7 +46,7 @@ nb::intrusive_ptr<T> intrusive_holder()
 {
     static_assert(std::is_base_of_v<ObjCryst::IntrusiveBase, T>);
     return nb::intrusive_ptr<T>([](T* obj, PyObject* wrapper) noexcept {
-        obj->set_self_py(wrapper);
+        associate_wrapper(*obj, wrapper);
     });
 }
 
@@ -55,10 +66,11 @@ struct type_caster<T, enable_if_t<std::is_base_of_v<ObjCryst::IntrusiveBase, T>>
         {
             if (value == nullptr) return none().release();
             return wrap_intrusive(*value, policy == rv_policy::automatic
-                                          || policy == rv_policy::take_ownership);
+                                          || policy == rv_policy::take_ownership,
+                                  cleanup ? cleanup->self() : nullptr);
         }
         else if constexpr (std::is_lvalue_reference_v<U>)
-            return wrap_intrusive(value, false);
+            return wrap_intrusive(value, false, cleanup ? cleanup->self() : nullptr);
         else
             return type_caster_base<T>::from_cpp(std::forward<U>(value), policy, cleanup);
     }
