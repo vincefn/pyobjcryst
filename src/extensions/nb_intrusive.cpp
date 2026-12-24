@@ -79,6 +79,7 @@ PyObject* wrap_intrusive(const IntrusiveBase& obj, bool new_object) noexcept
         || put_as<Scatterer>(p, whole, wrapper)
         || put_as<ScatteringPower>(p, whole, wrapper)
         || put_as<RefinableObj>(p, whole, wrapper)
+        || put_as<RefinablePar>(p, whole, wrapper)
         || put_as<Restraint>(p, whole, wrapper))
         return wrapper;
     if (!PyErr_Occurred())

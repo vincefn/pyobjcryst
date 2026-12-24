@@ -17,6 +17,7 @@ import pytest
 from testutils import makeC60, makeMnO6
 
 from pyobjcryst import ObjCrystException
+from pyobjcryst._pyobjcryst import _RefinablePar
 from pyobjcryst.atom import Atom
 from pyobjcryst.crystal import Crystal, create_crystal_from_cif
 from pyobjcryst.diffractiondatasinglecrystal import (
@@ -251,6 +252,24 @@ def test_optimizers_release_their_objects(no_gc):
     del lsq
     gc.collect()
     assert ref() is None
+
+
+def test_parameters_of_compiled_list():
+    # The compiled list contains C++ proxies, a class without a binding
+    crystal = make_crystal()
+    pattern = make_pattern(crystal)[0]
+    lsq = LSQ()
+    lsq.SetRefinedObj(pattern, 0, True, True)
+    lsq.PrepareRefParList()
+    mc = MonteCarlo()
+    mc.AddRefinableObj(pattern)
+    for obj in (lsq.GetCompiledRefinedObj(), mc.GetFullRefinableObj()):
+        assert obj.GetNbPar() > 0
+        for i in range(obj.GetNbPar()):
+            par = obj.GetPar(i)
+            assert isinstance(par, _RefinablePar)
+            assert obj.GetPar(i) is par
+            assert par.IsLimited() in (True, False)
 
 
 def test_cif_crystal_released(no_gc):
