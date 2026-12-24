@@ -765,15 +765,15 @@ def test_delete_phase(
 
 
 def assert_par_invalidated(par):
-    """Assert that the RefinablePar wrapper can no longer be used."""
-    with pytest.warns(RuntimeWarning, match="uninitialized"):
-        with pytest.raises(TypeError):
-            par.GetValue()
+    """Assert that the value of the RefinablePar can no longer be used."""
+    assert par.GetName()
+    with pytest.raises(ObjCrystException, match="no longer available"):
+        par.GetValue()
 
 
 def test_delete_phase_invalidates_held_pars(loadcifdata):
-    # Test that DeletePhase invalidates wrappers of the deleted parameters
-    # Expected: Deleted parameters raise TypeError, the other phase's
+    # Test that DeletePhase invalidates the values of the deleted parameters
+    # Expected: Deleted parameters raise ObjCrystException, the other phase's
     # parameters stay usable.
     crystal = loadcifdata("paracetamol.cif")
     pattern = build_textured_pattern(
@@ -790,9 +790,10 @@ def test_delete_phase_invalidates_held_pars(loadcifdata):
 
 
 def test_background_set_interp_points_invalidates_held_pars():
-    # Test that SetInterpPoints invalidates wrappers of the old
-    # interpolation point parameters, whose values it reallocates
-    # Expected: Old Background_Point pars raise TypeError, new pars work.
+    # Test that SetInterpPoints invalidates the values of the old
+    # interpolation point parameters, which it reallocates
+    # Expected: Old Background_Point pars raise ObjCrystException, new pars
+    # work.
     pattern = PowderPattern()
     x = np.deg2rad(np.linspace(5, 40, 101))
     pattern.SetPowderPatternX(x)

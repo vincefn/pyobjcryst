@@ -15,7 +15,6 @@
 #include <ObjCryst/RefinableObj/RefinableObj.h>
 
 #include "helpers_nb.hpp"
-#include "nb_intrusive.hpp"
 
 namespace nb = nanobind;
 using namespace ObjCryst;
@@ -25,14 +24,14 @@ namespace {
 void SetProfileCopy(PowderPatternDiffraction& pdiff,
                     const ReflectionProfile& profile)
 {
-    ReflectionProfile* copy = profile.CreateCopy();
+    ObjCryst::ref<ReflectionProfile> copy(profile.CreateCopy());
     // The TOF profile needs a unit cell to compute d_hkl, as in
     // PowderPatternDiffraction::SetCrystal and XMLInput.
     auto* tofprofile =
-        dynamic_cast<ReflectionProfileDoubleExponentialPseudoVoigt*>(copy);
+        dynamic_cast<ReflectionProfileDoubleExponentialPseudoVoigt*>(copy.get());
     if (tofprofile != nullptr && pdiff.HasCrystal())
         tofprofile->SetUnitCell(pdiff.GetCrystal());
-    pdiff.SetProfile(copy);
+    pdiff.SetProfile(copy.get());
 }
 
 // PowderPatternDiffraction has no public accessor for its texture
@@ -79,11 +78,10 @@ void wrap_powderpatterndiffraction(nb::module_& m)
     // via the (now-undeclared) virtual base are rebound explicitly below,
     // mirroring nb_powderpatterncomponent.cpp.
     nb::class_<PowderPatternDiffraction, ScatteringData>(
-            m, "PowderPatternDiffraction")
+            m, "PowderPatternDiffraction", intrusive_holder<PowderPatternDiffraction>())
         .def("GetParentPowderPattern",
              [](PowderPatternDiffraction& d) -> PowderPattern& {
-                 return static_cast<PowderPatternComponent&>(d).GetParentPowderPattern(); },
-             nb::rv_policy::reference_internal)
+                 return static_cast<PowderPatternComponent&>(d).GetParentPowderPattern(); })
         .def("GetName", [](PowderPatternDiffraction& d) -> std::string {
                             return static_cast<RefinableObj&>(d).GetName(); })
         .def("SetName", [](PowderPatternDiffraction& d, const std::string& n) {
@@ -103,8 +101,7 @@ void wrap_powderpatterndiffraction(nb::module_& m)
              nb::arg("eta0") = 0.5,
              nb::arg("eta1") = 0)
         .def("GetProfile",
-             nb::overload_cast<>(&PowderPatternDiffraction::GetProfile),
-             nb::rv_policy::reference_internal)
+             nb::overload_cast<>(&PowderPatternDiffraction::GetProfile))
         .def("SetProfile",
               &SetProfileCopy,
              nb::arg("profile"),
@@ -119,7 +116,7 @@ void wrap_powderpatterndiffraction(nb::module_& m)
              nb::arg("nbcycle") = 1)
         .def("SetCrystal",
              &PowderPatternDiffraction::SetCrystal,
-             nb::arg("crystal"), nb::keep_alive<1,2>())
+             nb::arg("crystal"))
         .def("GetNbReflBelowMaxSinThetaOvLambda",
              &PowderPatternDiffraction::GetNbReflBelowMaxSinThetaOvLambda)
         .def("GetFhklObsSq",
@@ -148,8 +145,7 @@ void wrap_powderpatterndiffraction(nb::module_& m)
              "powder pattern. Empty for a reflection outside the pattern.")
         .def("X2XCorrPhase", &PowderPatternDiffraction::X2XCorrPhase,
              "Apply the flat-detector displacement correction for this phase's offset.")
-        .def("GetTextureMarchDollase", [](PowderPatternDiffraction& d) {
-                 return wrap_intrusive(GetTextureMarchDollase(d)); },
+        .def("GetTextureMarchDollase", &GetTextureMarchDollase,
              "Return the March-Dollase preferred-orientation correction.")
         ;
 
@@ -177,9 +173,7 @@ void wrap_powderpatterndiffraction(nb::module_& m)
         .def("GetPhaseL", &TextureMarchDollase::GetPhaseL, nb::arg("i"))
         ;
 
-    // Previously reachable only as an unadjusted RefinableObj in registries.
-    // Register the actual address and make this formerly embedded object use
-    // the same refcount as the March-Dollase correction.
+    // Same as for TextureMarchDollase
     auto ellipsoid = nb::class_<TextureEllipsoid>(m, "TextureEllipsoid",
         intrusive_holder<TextureEllipsoid>(), nb::is_weak_referenceable());
     bind_refinableobj_forwarding(ellipsoid);

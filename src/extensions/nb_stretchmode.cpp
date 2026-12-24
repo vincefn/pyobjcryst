@@ -21,12 +21,31 @@ struct PyStretchMode : StretchMode {
 
 namespace {
 
+// A mode has pointers to its atoms and to their Molecule, given by the first
+// atom: keep all of them alive with the Python object. No Molecule refers to
+// a mode created from Python, so this cannot make a cycle.
+struct KeepAtomsAndMolecule {
+    static void precall(PyObject**, size_t, nb::detail::cleanup_list*) {}
+    static void postcall(PyObject** args, size_t nargs, nb::handle)
+    {
+        for (size_t i = 1; i < nargs; ++i)
+            if (args[i] != Py_None) nb::keep_alive_obj(args[0], args[i]);
+        nb::object mol = nb::cast(nb::cast<MolAtom&>(nb::handle(args[1])).GetMolecule());
+        nb::keep_alive_obj(args[0], mol);
+    }
+};
+
+void _KeepAtoms(nb::handle self, nb::handle atoms)
+{ for (auto h : atoms) nb::keep_alive_obj(self, h); }
+
 // StretchModeBondLength atom helpers
 void _AddAtomSMBL(StretchModeBondLength& mode, MolAtom& a)
 { mode.mvTranslatedAtomList.insert(&a); }
 
-void _AddAtomsSMBL(StretchModeBondLength& mode, nb::object& l)
+void _AddAtomsSMBL(nb::handle self, nb::list l)
 {
+    StretchModeBondLength& mode = nb::cast<StretchModeBondLength&>(self);
+    _KeepAtoms(self, l);
     for (auto h : l) mode.mvTranslatedAtomList.insert(&nb::cast<MolAtom&>(h));
 }
 
@@ -43,8 +62,12 @@ template<class T>
 void _AddAtom(T& mode, MolAtom& a) { mode.mvRotatedAtomList.insert(&a); }
 
 template<class T>
-void _AddAtoms(T& mode, nb::object& l)
-{ for (auto h : l) mode.mvRotatedAtomList.insert(&nb::cast<MolAtom&>(h)); }
+void _AddAtoms(nb::handle self, nb::list l)
+{
+    T& mode = nb::cast<T&>(self);
+    _KeepAtoms(self, l);
+    for (auto h : l) mode.mvRotatedAtomList.insert(&nb::cast<MolAtom&>(h));
+}
 
 template<class T>
 nb::list _GetAtoms(T& mode)
@@ -67,54 +90,54 @@ void wrap_stretchmode(nb::module_& m)
     nb::class_<StretchModeBondLength, StretchMode>(m, "StretchModeBondLength")
         .def(nb::init<MolAtom&, MolAtom&, MolBond*>(),
              nb::arg("at0"), nb::arg("at1"), nb::arg("pBond") = nullptr,
-             nb::keep_alive<1,2>(), nb::keep_alive<1,3>())
+             nb::call_policy<KeepAtomsAndMolecule>())
         .def("AddAtom", &_AddAtomSMBL, nb::keep_alive<1,2>())
-        .def("AddAtoms", &_AddAtomsSMBL, nb::keep_alive<1,2>())
+        .def("AddAtoms", &_AddAtomsSMBL)
         .def("GetAtoms", &_GetAtomsSMBL)
         .def_prop_ro("mpAtom0",
-            &_GetAtom0BL, nb::rv_policy::reference_internal)
+            &_GetAtom0BL)
         .def_prop_ro("mpAtom1",
-            &_GetAtom1BL, nb::rv_policy::reference_internal)
+            &_GetAtom1BL)
         ;
 
     nb::class_<StretchModeBondAngle, StretchMode>(m, "StretchModeBondAngle")
         .def(nb::init<MolAtom&, MolAtom&, MolAtom&, MolBondAngle*>(),
              nb::arg("at0"), nb::arg("at1"), nb::arg("at2"), nb::arg("pBondAngle") = nullptr,
-             nb::keep_alive<1,2>(), nb::keep_alive<1,3>(), nb::keep_alive<1,4>())
+             nb::call_policy<KeepAtomsAndMolecule>())
         .def("AddAtom", &_AddAtom<StretchModeBondAngle>, nb::keep_alive<1,2>())
-        .def("AddAtoms", &_AddAtoms<StretchModeBondAngle>, nb::keep_alive<1,2>())
+        .def("AddAtoms", &_AddAtoms<StretchModeBondAngle>)
         .def("GetAtoms", &_GetAtoms<StretchModeBondAngle>)
         .def_prop_ro("mpAtom0",
-            [](StretchModeBondAngle& m){ return m.mpAtom0; }, nb::rv_policy::reference_internal)
+            [](StretchModeBondAngle& m){ return m.mpAtom0; })
         .def_prop_ro("mpAtom1",
-            [](StretchModeBondAngle& m){ return m.mpAtom1; }, nb::rv_policy::reference_internal)
+            [](StretchModeBondAngle& m){ return m.mpAtom1; })
         .def_prop_ro("mpAtom2",
-            [](StretchModeBondAngle& m){ return m.mpAtom2; }, nb::rv_policy::reference_internal)
+            [](StretchModeBondAngle& m){ return m.mpAtom2; })
         ;
 
     nb::class_<StretchModeTorsion, StretchMode>(m, "StretchModeTorsion")
         .def(nb::init<MolAtom&, MolAtom&, MolDihedralAngle*>(),
              nb::arg("at0"), nb::arg("at1"), nb::arg("pDihedralAngle") = nullptr,
-             nb::keep_alive<1,2>(), nb::keep_alive<1,3>())
+             nb::call_policy<KeepAtomsAndMolecule>())
         .def("AddAtom", &_AddAtom<StretchModeTorsion>, nb::keep_alive<1,2>())
-        .def("AddAtoms", &_AddAtoms<StretchModeTorsion>, nb::keep_alive<1,2>())
+        .def("AddAtoms", &_AddAtoms<StretchModeTorsion>)
         .def("GetAtoms", &_GetAtoms<StretchModeTorsion>)
         .def_prop_ro("mpAtom1",
-            [](StretchModeTorsion& m){ return m.mpAtom1; }, nb::rv_policy::reference_internal)
+            [](StretchModeTorsion& m){ return m.mpAtom1; })
         .def_prop_ro("mpAtom2",
-            [](StretchModeTorsion& m){ return m.mpAtom2; }, nb::rv_policy::reference_internal)
+            [](StretchModeTorsion& m){ return m.mpAtom2; })
         ;
 
     nb::class_<StretchModeTwist, StretchMode>(m, "StretchModeTwist")
         .def(nb::init<MolAtom&, MolAtom&>(),
              nb::arg("at0"), nb::arg("at1"),
-             nb::keep_alive<1,2>(), nb::keep_alive<1,3>())
+             nb::call_policy<KeepAtomsAndMolecule>())
         .def("AddAtom", &_AddAtom<StretchModeTwist>, nb::keep_alive<1,2>())
-        .def("AddAtoms", &_AddAtoms<StretchModeTwist>, nb::keep_alive<1,2>())
+        .def("AddAtoms", &_AddAtoms<StretchModeTwist>)
         .def("GetAtoms", &_GetAtoms<StretchModeTwist>)
         .def_prop_ro("mpAtom1",
-            [](StretchModeTwist& m){ return m.mpAtom1; }, nb::rv_policy::reference_internal)
+            [](StretchModeTwist& m){ return m.mpAtom1; })
         .def_prop_ro("mpAtom2",
-            [](StretchModeTwist& m){ return m.mpAtom2; }, nb::rv_policy::reference_internal)
+            [](StretchModeTwist& m){ return m.mpAtom2; })
         ;
 }

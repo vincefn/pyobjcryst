@@ -30,38 +30,6 @@ struct PyCrystal : Crystal {
 
 namespace {
 
-// Crystal::GetScatteringPower() returns a ScatteringPower& whose dynamic
-// type is almost always ScatteringPowerAtom. ScatteringPowerAtom inherits
-// VIRTUALLY from ScatteringPower (see ScatteringPower.h), so nanobind's
-// automatic base<->derived pointer-adjustment (used when it detects, via
-// RTTI, that the returned object's most-derived registered type differs
-// from the static return type) cannot compute a correct offset — it isn't
-// a fixed, statically-known value for virtual bases. Left to its own
-// devices, nanobind was producing a corrupted pointer for the
-// ScatteringPowerAtom Python wrapper: reads/writes through it landed on
-// unrelated memory, and calling any inherited method that touches the
-// RefinableObjClock member (e.g. Biso's getter, which Clicks the clock)
-// segfaulted walking a bogus mvParent tree (see
-// tests/test_cif.py::test_TiO2_rutile_cif).
-//
-// The fix (same pattern already used in nb_scatteringcomponent.cpp's
-// getScatteringPowerPython, and documented as "Pattern 4: Const Pointer
-// Type Confusion" in nanobind_migration_notes.md): perform the downcast
-// ourselves with a real C++ dynamic_cast (which correctly walks the
-// object's actual vtable/RTTI at runtime, unlike nanobind's static offset
-// table), and only then hand nanobind an already-correctly-typed pointer,
-// so its automatic machinery has nothing left to compute.
-nb::object wrapScatteringPowerPython(ScatteringPower& sp, nb::handle parent)
-{
-    if (auto* spa = dynamic_cast<ScatteringPowerAtom*>(&sp))
-        return nb::cast(spa, nb::rv_policy::reference_internal, parent);
-    return nb::cast(&sp, nb::rv_policy::reference_internal, parent);
-}
-
-} // namespace
-
-namespace {
-
 void _AddScatterer(Crystal& crystal, nb::handle obj)
 {
     if (obj.is_none()) throw nb::value_error("Cannot add nonexistent Scatterer");
@@ -109,7 +77,7 @@ void _RemoveScatterer(Crystal& crystal, nb::handle obj)
         }
     }
     if (!scatt) throw nb::value_error("Cannot remove nonexistent Scatterer");
-    crystal.RemoveScatterer(scatt, true);
+    crystal.RemoveScatterer(scatt);
 }
 
 Scatterer& _GetScattByIndex(Crystal& crystal, int idx)
@@ -155,25 +123,7 @@ void _RemoveScatteringPower(Crystal& crystal, nb::handle obj)
     throw nb::type_error("RemoveScatteringPower: argument must be a ScatteringPower instance");
 found:
     if (!sp) throw nb::value_error("Cannot remove nonexistent ScatteringPower");
-    // Only release the scattering power if no scatterer still refers to it,
-    // otherwise it is kept (and leaked) as before.
-    bool in_use = false;
-    const ScatteringComponentList& scl = crystal.GetScatteringComponentList();
-    for (long i = 0; i < scl.GetNbComponent(); ++i)
-        if (scl(i).mpScattPow == sp) in_use = true;
-    const ObjRegistry<RefinableObj>& clients = sp->GetClientRegistry();
-    for (long i = 0; i < clients.GetNb(); ++i)
-        if (&clients.GetObj(i) != static_cast<RefinableObj*>(&crystal)) in_use = true;
-    crystal.RemoveScatteringPower(sp, !in_use);
-}
-
-nb::list _GetScatteringComponentList(Crystal& c)
-{
-    const ScatteringComponentList& scl = c.GetScatteringComponentList();
-    nb::list l;
-    for (int i = 0; i < scl.GetNbComponent(); ++i)
-        l.append(nb::cast(scl(i)));
-    return l;
+    crystal.RemoveScatteringPower(sp);
 }
 
 std::string _CIF(const Crystal& c, double mindist)
@@ -205,26 +155,28 @@ void _ImportCrystalFromCIF(Crystal& cryst, nb::object input,
         oneScatteringPowerPerElement, connectAtoms, &cryst);
 }
 
-Crystal* _CreateCrystalFromCIF(nb::object input,
-                                const bool oneScatteringPowerPerElement = false,
-                                const bool connectAtoms = false)
+// Returns the last Crystal of the CIF. The others can only be found in
+// gCrystalRegistry, so they are kept alive.
+ObjCryst::ref<RefinableObj> _CreateCrystalFromCIF(nb::object input,
+                                        const bool oneScatteringPowerPerElement = false,
+                                        const bool connectAtoms = false)
 {
     MuteObjCrystUserInfo muzzle;
     CaptureStdOut gag;
     std::string s = read_pyfile_to_string(input);
     std::istringstream in(s);
     ObjCryst::CIF cif(in);
-    int idx0 = gCrystalRegistry.GetNb();
-    ObjCryst::CreateCrystalFromCIF(cif, false, true,
+    const LoadedObjects loaded = CreateOwnedCrystalsFromCIF(cif, false, true,
         oneScatteringPowerPerElement, connectAtoms);
-    gag.release();
-    muzzle.release();
-    if (gCrystalRegistry.GetNb() == idx0)
+    const auto& roots = loaded.GetRefinableRoots();
+    if (roots.empty())
         throw ObjCrystException("Cannot create crystal from CIF");
-    ObjCryst::Crystal* c = &gCrystalRegistry.GetObj(gCrystalRegistry.GetNb() - 1);
-    c->SetDeleteSubObjInDestructor(false);
-    c->SetDeleteRefParInDestructor(false);
-    return c;
+    for (const auto& root : roots) {
+        dynamic_cast<Crystal&>(*root).SetReuseScatteringPowers(true);
+        publish_root(*root);
+        if (root != roots.back()) keep_loaded(root);
+    }
+    return roots.back();
 }
 
 } // namespace
@@ -234,21 +186,19 @@ void wrap_crystal(nb::module_& m)
     m.attr("refpartype_crystal") = gpRefParTypeCrystal;
     m.attr("gCrystalRegistry")  = &gCrystalRegistry;
 
-    nb::class_<Crystal, UnitCell, PyCrystal>(m, "Crystal")
+    nb::class_<Crystal, UnitCell, PyCrystal>(m, "Crystal", intrusive_holder<Crystal>())
         .def("__init__", [](Crystal* self) { new (self) Crystal(); })
         .def("__init__", [](Crystal* self, REAL a, REAL b, REAL c,
                             const std::string& sgId) {
                  new (self) Crystal(a, b, c, sgId);
-                 self->SetDeleteSubObjInDestructor(false);
-                 self->SetDeleteRefParInDestructor(false);
+                 self->SetReuseScatteringPowers(true);
              },
              nb::arg("a"), nb::arg("b"), nb::arg("c"), nb::arg("SpaceGroupId"))
         .def("__init__", [](Crystal* self, REAL a, REAL b, REAL c,
                             REAL al, REAL be, REAL ga,
                             const std::string& sgId) {
                  new (self) Crystal(a, b, c, al, be, ga, sgId);
-                 self->SetDeleteSubObjInDestructor(false);
-                 self->SetDeleteRefParInDestructor(false);
+                 self->SetReuseScatteringPowers(true);
              },
              nb::arg("a"), nb::arg("b"), nb::arg("c"),
              nb::arg("alpha"), nb::arg("beta"), nb::arg("gamma"),
@@ -256,41 +206,41 @@ void wrap_crystal(nb::module_& m)
         .def("AddScatterer",
              [](Crystal& crystal, nb::object obj) {
                  _AddScatterer(crystal, obj);
-             }, nb::arg("arg").none(), nb::keep_alive<1,2>())
+             }, nb::arg("arg").none())
         .def("RemoveScatterer", &_RemoveScatterer, nb::arg("arg").none())
         .def("GetNbScatterer",  &Crystal::GetNbScatterer)
         .def("GetScatt",
              [](Crystal& c, const std::string& name) -> Scatterer& {
                  return _GetScattByName(c, name);
-             }, nb::rv_policy::reference_internal)
+             })
         .def("GetScatt",
              [](Crystal& c, int idx) -> Scatterer& {
                  return _GetScattByIndex(c, idx);
-             }, nb::rv_policy::reference_internal)
+             })
         .def("GetScatterer",
              [](Crystal& c, const std::string& name) -> Scatterer& {
                  return _GetScattByName(c, name);
-             }, nb::rv_policy::reference_internal)
+             })
         .def("GetScatterer",
              [](Crystal& c, int idx) -> Scatterer& {
                  return _GetScattByIndex(c, idx);
-             }, nb::rv_policy::reference_internal)
+             })
         .def("GetScattererRegistry",
              nb::overload_cast<>(&Crystal::GetScattererRegistry),
              nb::rv_policy::reference_internal)
         .def("GetScatteringPowerRegistry",
              nb::overload_cast<>(&Crystal::GetScatteringPowerRegistry),
              nb::rv_policy::reference_internal)
-        .def("AddScatteringPower",    &_AddScatteringPower,    nb::keep_alive<1,2>(), nb::arg("arg").none())
+        .def("AddScatteringPower",    &_AddScatteringPower, nb::arg("arg").none())
         .def("RemoveScatteringPower", &_RemoveScatteringPower, nb::arg("arg").none())
         .def("GetScatteringPower",
-             [](nb::handle self, const std::string& name) -> nb::object {
-                 Crystal& c = nb::cast<Crystal&>(self);
-                 return wrapScatteringPowerPython(c.GetScatteringPower(name), self);
+             [](Crystal& c, const std::string& name) -> ScatteringPower& {
+                 return c.GetScatteringPower(name);
              })
         .def("GetMasterClockScatteringPower", &Crystal::GetMasterClockScatteringPower,
              nb::rv_policy::reference_internal)
-        .def("GetScatteringComponentList", &_GetScatteringComponentList)
+        .def("GetScatteringComponentList", 
+             [](Crystal& c){ return scattcomplist_to_pylist(c.GetScatteringComponentList()); })
         .def("GetClockScattCompList", &Crystal::GetClockScattCompList,
              nb::rv_policy::reference_internal)
         .def("GetMinDistanceTable",
@@ -346,6 +296,5 @@ void wrap_crystal(nb::module_& m)
     m.def("CreateCrystalFromCIF", &_CreateCrystalFromCIF,
           nb::arg("file"),
           nb::arg("oneScatteringPowerPerElement") = false,
-          nb::arg("connectAtoms") = false,
-          nb::rv_policy::take_ownership);
+          nb::arg("connectAtoms") = false);
 }

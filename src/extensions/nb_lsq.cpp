@@ -102,11 +102,9 @@ void wrap_lsq(nb::module_& m)
         .def("ChiSquare", &LSQNumObj::ChiSquare)
         .def("SetRefinedObj", &_SetRefinedObj,
              nb::arg("obj"), nb::arg("LSQFuncIndex") = 0,
-             nb::arg("init") = true, nb::arg("recursive") = false,
-             nb::keep_alive<1,2>())
+             nb::arg("init") = true, nb::arg("recursive") = false)
         .def("GetCompiledRefinedObj",
-             nb::overload_cast<>(&LSQNumObj::GetCompiledRefinedObj),
-             nb::rv_policy::reference_internal)
+             nb::overload_cast<>(&LSQNumObj::GetCompiledRefinedObj))
         .def("PrintRefResults",  &LSQNumObj::PrintRefResults)
         .def("PrepareRefParList",
              nb::overload_cast<const bool, const bool>(&LSQNumObj::PrepareRefParList),

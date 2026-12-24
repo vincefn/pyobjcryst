@@ -7,12 +7,14 @@
 
 #include <ObjCryst/ObjCryst/ScatteringPowerSphere.h>
 
+#include "nb_intrusive.hpp"
+
 namespace nb = nanobind;
 using namespace ObjCryst;
 
 void wrap_scatteringpowersphere(nb::module_& m)
 {
-    nb::class_<ScatteringPowerSphere, ScatteringPower>(m, "ScatteringPowerSphere", nb::is_final())
+    nb::class_<ScatteringPowerSphere, ScatteringPower>(m, "ScatteringPowerSphere", intrusive_holder<ScatteringPowerSphere>(), nb::is_final())
         .def(nb::init<>())
         .def(nb::init<const std::string&, const REAL, const REAL>(),
              nb::arg("name"), nb::arg("radius"), nb::arg("bIso") = 1.0)

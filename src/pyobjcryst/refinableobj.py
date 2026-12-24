@@ -23,9 +23,8 @@ Changes from ObjCryst::RefinableObj
   internal use.
 - GetParamSet returns a copy of the internal data so that no indirect
   manipulation can take place from python.
-- SetDeleteRefParInDestructor(false) is called in the constructors of the
-  python class and the parameter accessors.
-- SetDeleteRefParInDestructor is not exposed.
+- A parameter can be used after the end of the object it belongs to, but
+  accessing its value then raises an ObjCrystException.
 - RemovePar is overloaded to return None.
 
 Changes from ObjCryst::RefinablePar

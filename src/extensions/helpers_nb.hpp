@@ -19,7 +19,10 @@
 
 #include <ObjCryst/CrystVector/CrystVector.h>
 #include <ObjCryst/ObjCryst/General.h>
+#include <ObjCryst/ObjCryst/ScatteringPower.h>
 #include <ObjCryst/RefinableObj/RefinableObj.h>
+
+#include "nb_intrusive.hpp"
 
 namespace nb = nanobind;
 
@@ -249,6 +252,28 @@ nb::list containerToPyList(const Container& c)
 }
 
 // ---------------------------------------------------------------------------
+// Copies of the components, each keeping its scattering power alive
+// ---------------------------------------------------------------------------
+inline nb::list scattcomplist_to_pylist(const ObjCryst::ScatteringComponentList& scl)
+{
+    nb::list l;
+    for (long i = 0; i < scl.GetNbComponent(); ++i) {
+        nb::object comp = nb::cast(scl(i));
+        if (scl(i).mpScattPow != nullptr)
+            nb::keep_alive_obj(comp, nb::cast(scl(i).mpScattPow));
+        l.append(comp);
+    }
+    return l;
+}
+
+// ---------------------------------------------------------------------------
+// Objects loaded from a file and only listed in the global registries: publish
+// them there, and keep them alive until the end of Python (see nb_io.cpp)
+// ---------------------------------------------------------------------------
+void publish_root(ObjCryst::RefinableObj& root);
+void keep_loaded(const ObjCryst::ref<ObjCryst::RefinableObj>& root);
+
+// ---------------------------------------------------------------------------
 // pyIterableToSet — Python iterable -> std::set<T*>
 // ---------------------------------------------------------------------------
 template <class T>
@@ -304,13 +329,11 @@ inline nb_array_1d refobj_fwd_get_paramset(ObjCryst::RefinableObj& obj, unsigned
 inline void refobj_fwd_add_par(ObjCryst::RefinableObj& obj, ObjCryst::RefinablePar* p)
 {
     obj.AddPar(p);
-    obj.SetDeleteRefParInDestructor(0);
 }
 
 inline void refobj_fwd_add_par_obj(ObjCryst::RefinableObj& obj, nb::object o, const bool copyParam)
 {
     obj.AddPar(extractRefinableObjArg(o), copyParam);
-    obj.SetDeleteRefParInDestructor(0);
 }
 
 inline ObjCryst::RefinablePar& refobj_fwd_get_par_long(ObjCryst::RefinableObj& obj, const long i)
@@ -381,21 +404,18 @@ void bind_refinableobj_forwarding(nb::class_<T, Extra...>& cls)
         .def("GetNbPar",          &T::GetNbPar)
         .def("GetNbParNotFixed",  &T::GetNbParNotFixed)
         .def("GetPar",
-             [](T& o, const long i) -> RefinablePar& { return refobj_fwd_get_par_long(o, i); },
-             nb::rv_policy::reference_internal)
+             [](T& o, const long i) -> RefinablePar& { return refobj_fwd_get_par_long(o, i); })
         .def("GetPar",
-             [](T& o, const std::string& s) -> RefinablePar& { return refobj_fwd_get_par_string(o, s); },
-             nb::rv_policy::reference_internal)
+             [](T& o, const std::string& s) -> RefinablePar& { return refobj_fwd_get_par_string(o, s); })
         .def("GetParNotFixed",
-             [](T& o, const long i) -> RefinablePar& { return refobj_fwd_get_par_not_fixed(o, i); },
-             nb::rv_policy::reference_internal)
+             [](T& o, const long i) -> RefinablePar& { return refobj_fwd_get_par_not_fixed(o, i); })
         .def("AddPar",
              [](T& o, RefinablePar* p){ refobj_fwd_add_par(o, p); },
-             nb::arg("par"), nb::keep_alive<1,2>())
+             nb::arg("par"))
         .def("AddPar",
              [](T& o, nb::object newRefParList, const bool copyParam){
                  refobj_fwd_add_par_obj(o, newRefParList, copyParam); },
-             nb::arg("newRefParList"), nb::arg("copyParam") = false, nb::keep_alive<1,2>())
+             nb::arg("newRefParList"), nb::arg("copyParam") = false)
         .def("RemovePar", [](T& o, RefinablePar* p){ o.RemovePar(p); })
         .def("CreateParamSet", &T::CreateParamSet, nb::arg("name") = "")
         .def("ClearParamSet",  &T::ClearParamSet)
@@ -431,7 +451,7 @@ void bind_refinableobj_forwarding(nb::class_<T, Extra...>& cls)
         .def("ResetParList",            &T::ResetParList)
         .def("GetRefParListClock",      &T::GetRefParListClock, nb::rv_policy::reference_internal)
         .def("GetClockMaster",          &T::GetClockMaster,     nb::rv_policy::reference_internal)
-        .def("AddRestraint",   &T::AddRestraint,  nb::keep_alive<1,2>())
+        .def("AddRestraint",   &T::AddRestraint)
         .def("RemoveRestraint",&T::RemoveRestraint)
         .def("GetClassName",  &T::GetClassName)
         .def("GetName",       &T::GetName)

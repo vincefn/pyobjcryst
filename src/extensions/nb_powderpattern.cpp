@@ -9,7 +9,6 @@
 #include <string>
 #include <sstream>
 #include <map>
-#include <memory>
 
 #undef B0
 #include <ObjCryst/RefinableObj/RefinableObj.h>
@@ -17,7 +16,6 @@
 #include <ObjCryst/ObjCryst/CIF.h>
 
 #include "helpers_nb.hpp"
-#include "nb_intrusive.hpp"
 
 namespace nb = nanobind;
 using namespace ObjCryst;
@@ -29,19 +27,24 @@ struct PyPowderPattern : PowderPattern {
 
 namespace {
 
-PowderPattern* _CreatePowderPatternFromCIF_file(nb::object input)
+// Returns the last PowderPattern of the CIF. The others can only be found in
+// gPowderPatternRegistry, so they are kept alive.
+ObjCryst::ref<RefinableObj> _CreatePowderPatternFromCIF_file(nb::object input)
 {
     MuteObjCrystUserInfo muzzle;
     CaptureStdOut gag;
     std::string s = read_pyfile_to_string(input);
     std::istringstream in(s);
     ObjCryst::CIF cif(in);
-    int idx0 = gPowderPatternRegistry.GetNb();
-    ObjCryst::PowderPattern* p = ObjCryst::CreatePowderPatternFromCIF(cif);
-    gag.release(); muzzle.release();
-    if (gPowderPatternRegistry.GetNb() == idx0)
+    const LoadedObjects loaded = CreateOwnedPowderPatternsFromCIF(cif);
+    const auto& roots = loaded.GetRefinableRoots();
+    if (roots.empty())
         throw ObjCrystException("Cannot create powder pattern from CIF");
-    return p;
+    for (const auto& root : roots) {
+        publish_root(*root);
+        if (root != roots.back()) keep_loaded(root);
+    }
+    return roots.back();
 }
 
 PowderPattern* _CreatePowderPatternFromCIF_obj(nb::object input, PowderPattern& pp)
@@ -67,7 +70,7 @@ PowderPattern* _CreatePowderPatternFromCIF_obj(nb::object input, PowderPattern& 
 
 PowderPatternBackground& _addppbackground(PowderPattern& pp)
 {
-    PowderPatternBackground* ppc = new PowderPatternBackground();
+    auto ppc = make_ref<PowderPatternBackground>();
     pp.AddPowderPatternComponent(*ppc);
     return *ppc;
 }
@@ -80,7 +83,7 @@ PowderPatternBackground& _addppbackground(PowderPattern& pp)
 // Prepare() failure too.
 PowderPatternDiffraction& _addppdiffraction(PowderPattern& pp, Crystal& crst)
 {
-    std::unique_ptr<PowderPatternDiffraction> ppc(new PowderPatternDiffraction());
+    auto ppc = make_ref<PowderPatternDiffraction>();
     ppc->SetCrystal(crst);
     ppc->SetParentPowderPattern(pp);
     ppc->GenHKLFullSpace();
@@ -100,7 +103,7 @@ PowderPatternDiffraction& _addppdiffraction(PowderPattern& pp, Crystal& crst)
         pp.RemovePowderPatternComponent(*ppc);
         throw;
     }
-    return *ppc.release();
+    return *ppc;
 }
 
 void _setX(PowderPattern& pp, nb::object x)
@@ -156,35 +159,9 @@ nb::list _GetScores(const SpaceGroupExplorer& spgex)
     return containerToPyList(spgex.GetScores());
 }
 
-// PowderPattern::GetPowderPatternComponent() returns a generic
-// PowderPatternComponent&, but the dynamic type is always one of the leaf
-// classes (PowderPatternBackground, PowderPatternDiffraction, ...).
-// PowderPatternComponent is itself a virtual base of RefinableObj, AND
-// PowderPatternDiffraction inherits it virtually too -- nanobind's
-// automatic polymorphic-return downcast relies on a base-offset table built
-// from declared nb::class_<Derived, Base> relationships, which is exactly
-// wrong for virtual inheritance (§1 in nanobind_migration_notes.md).
-// Concretely: PowderPatternDiffraction deliberately does NOT declare
-// PowderPatternComponent as its nanobind base (see nb_powderpatterndiffraction.cpp),
-// so nanobind has no offset path from PowderPatternComponent to
-// PowderPatternDiffraction at all -- returning the base reference directly
-// produced a different (and, once accessed, crashing) Python object than
-// the one originally created by AddPowderPatternDiffraction(). Fix: resolve
-// the concrete type by hand with a real dynamic_cast (RTTI, virtual-base
-// safe) before handing nanobind an exact-type pointer, exactly like
-// Crystal::GetScatteringPower()'s fix in nb_crystal.cpp.
-nb::object wrapPowderPatternComponent(PowderPatternComponent& c, nb::handle parent)
-{
-    if (auto* d = dynamic_cast<PowderPatternDiffraction*>(&c))
-        return nb::cast(d, nb::rv_policy::reference_internal, parent);
-    if (auto* b = dynamic_cast<PowderPatternBackground*>(&c))
-        return nb::cast(b, nb::rv_policy::reference_internal, parent);
-    return nb::cast(&c, nb::rv_policy::reference_internal, parent);
-}
-
-// Argument-direction mirror of the above, for GetScaleFactor(const
-// PowderPatternComponent&) and friends: a Python PowderPatternDiffraction
-// no longer declares PowderPatternComponent as a nanobind base (see above),
+// For GetScaleFactor(const PowderPatternComponent&) and friends: a Python
+// PowderPatternDiffraction does not declare PowderPatternComponent as a
+// nanobind base, since it is a virtual one (see nb_powderpatterndiffraction.cpp),
 // so passing one where a plain PowderPatternComponent& is expected has no
 // declared relationship for nanobind to use. Try the concrete leaf types
 // first (exact match, no offset needed), falling back to the base.
@@ -201,17 +178,14 @@ void wrap_powderpattern(nb::module_& m)
 {
     m.attr("gPowderPatternRegistry") = &gPowderPatternRegistry;
 
-    nb::class_<PowderPattern, RefinableObj, PyPowderPattern>(m, "PowderPattern")
+    nb::class_<PowderPattern, RefinableObj, PyPowderPattern>(m, "PowderPattern", intrusive_holder<PowderPattern>())
         .def(nb::init<>())
-        .def("AddPowderPatternBackground", &_addppbackground,
-             nb::rv_policy::reference_internal)
-        .def("AddPowderPatternDiffraction", &_addppdiffraction,
-             nb::keep_alive<1,2>(), nb::rv_policy::reference_internal)
+        .def("AddPowderPatternBackground", &_addppbackground)
+        .def("AddPowderPatternDiffraction", &_addppdiffraction)
         .def("GetNbPowderPatternComponent", &PowderPattern::GetNbPowderPatternComponent)
         .def("GetPowderPatternComponent",
-             [](nb::handle self, const int i) -> nb::object {
-                 PowderPattern& pp = nb::cast<PowderPattern&>(self);
-                 return wrapPowderPatternComponent(pp.GetPowderPatternComponent(i), self);
+             [](PowderPattern& pp, const int i) -> PowderPatternComponent& {
+                 return pp.GetPowderPatternComponent(i);
              })
         .def("FindPeaks", &_FindPeaks,
              nb::arg("dmin") = 2.0f, nb::arg("maxratio") = 0.01f,
@@ -237,10 +211,7 @@ void wrap_powderpattern(nb::module_& m)
              [](PowderPattern& p){ return crystvec_to_array(p.GetPowderPatternX()); })
         .def("GetNbPoint",     &PowderPattern::GetNbPoint)
         .def("GetNbPointUsed", &PowderPattern::GetNbPoint)
-        .def("GetRadiation", [](PowderPattern& owner) {
-            // Radiation is now heap-owned by C++ and shares its wrapper count.
-            return wrap_intrusive(const_cast<Radiation&>(owner.GetRadiation()));
-        })
+        .def("GetRadiation", nb::overload_cast<>(&PowderPattern::GetRadiation, nb::const_))
         .def("GetRadiationType", &PowderPattern::GetRadiationType)
         .def("SetRadiationType", &PowderPattern::SetRadiationType)
         .def("GetWavelength",    &PowderPattern::GetWavelength)
@@ -317,7 +288,7 @@ void wrap_powderpattern(nb::module_& m)
 
     nb::class_<SpaceGroupExplorer>(m, "SpaceGroupExplorer")
         .def(nb::init<PowderPatternDiffraction*>(),
-             nb::arg("powdiff"), nb::keep_alive<1,2>())
+             nb::arg("powdiff"))
         .def("Run",
              nb::overload_cast<const std::string&, const bool, const bool, const bool,
                                const bool, const REAL, const REAL>(
@@ -337,8 +308,8 @@ void wrap_powderpattern(nb::module_& m)
 
     m.def("CreatePowderPatternFromCIF",
           [](nb::object input) { return _CreatePowderPatternFromCIF_file(input); },
-          nb::arg("file"), nb::rv_policy::take_ownership);
+          nb::arg("file"));
     m.def("CreatePowderPatternFromCIF",
           [](nb::object input, PowderPattern& pp) { return _CreatePowderPatternFromCIF_obj(input, pp); },
-          nb::arg("file"), nb::arg("powpat"), nb::rv_policy::take_ownership);
+          nb::arg("file"), nb::arg("powpat"));
 }

@@ -14,12 +14,10 @@ using namespace ObjCryst;
 
 namespace {
 
-// Wrapper to store the double value alongside the parameter
+// Parameter created from Python, with its own value
 class PyRefinablePar : public RefinablePar
 {
 public:
-    PyRefinablePar() : RefinablePar(), pval(nullptr) {}
-
     PyRefinablePar(const std::string& name, double value,
                    const double min, const double max,
                    const RefParType* type,
@@ -30,20 +28,10 @@ public:
                    const bool isPeriodic = false,
                    const REAL humanScale = 1.,
                    REAL period = 1.)
-        : RefinablePar()
     {
-        pval = new REAL(static_cast<REAL>(value));
-        RefinablePar::Init(name, pval, min, max, type, derivMode,
-                           hasLimits, isFixed, isUsed, isPeriodic, humanScale, period);
+        this->InitOwnedValue(name, value, min, max, type, derivMode,
+                             hasLimits, isFixed, isUsed, isPeriodic, humanScale, period);
     }
-
-    ~PyRefinablePar()
-    {
-        delete pval;
-    }
-
-private:
-    REAL* pval;
 };
 
 } // namespace
@@ -57,7 +45,8 @@ void wrap_refinablepar(nb::module_& m)
         ;
 
     // C++-created RefinablePar (no init from python)
-    nb::class_<RefinablePar, Restraint>(m, "_RefinablePar")
+    nb::class_<RefinablePar, Restraint>(m, "_RefinablePar",
+                                        intrusive_holder<RefinablePar>())
         .def("GetValue",   &RefinablePar::GetValue)
         .def("SetValue",   &RefinablePar::SetValue)
         .def("GetHumanValue", &RefinablePar::GetHumanValue)
@@ -104,7 +93,8 @@ void wrap_refinablepar(nb::module_& m)
         ;
 
     // Python-created RefinablePar
-    nb::class_<PyRefinablePar, RefinablePar>(m, "RefinablePar")
+    nb::class_<PyRefinablePar, RefinablePar>(m, "RefinablePar",
+                                             intrusive_holder<PyRefinablePar>())
         .def(nb::init<const std::string&, double, const REAL, const double,
                       const RefParType*, RefParDerivStepModel,
                       const bool, const bool, const bool, const bool,

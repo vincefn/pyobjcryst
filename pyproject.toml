@@ -2,7 +2,7 @@
 requires = [
     "scikit-build-core>=0.10",
     "setuptools-scm>=8",
-    "nanobind",
+    "nanobind>=3.1",
     "numpy",
     "libboost-headers",
 ]

@@ -12,26 +12,6 @@
 namespace nb = nanobind;
 using namespace ObjCryst;
 
-namespace {
-
-// Return the scattering power as the correct concrete type pointer
-nb::object getScatteringPowerPython(ScatteringComponent& s, nb::handle parent)
-{
-    const ScatteringPower* sp = s.mpScattPow;
-    if (!sp) return nb::none();
-    // Try ScatteringPowerAtom first
-    const ScatteringPowerAtom* spa = dynamic_cast<const ScatteringPowerAtom*>(sp);
-    if (spa) {
-        return nb::cast(const_cast<ScatteringPowerAtom*>(spa),
-                        nb::rv_policy::reference_internal, parent);
-    }
-    // Fall back to ScatteringPower
-    return nb::cast(const_cast<ScatteringPower*>(sp),
-                    nb::rv_policy::reference_internal, parent);
-}
-
-} // namespace
-
 void wrap_scatteringcomponent(nb::module_& m)
 {
     nb::class_<ScatteringComponent>(m, "ScatteringComponent")
@@ -47,10 +27,7 @@ void wrap_scatteringcomponent(nb::module_& m)
         .def_rw("Occupancy",  &ScatteringComponent::mOccupancy)
         .def_ro("mDynPopCorr",&ScatteringComponent::mDynPopCorr)
         .def_prop_ro("mpScattPow",
-            [](nb::handle self) -> nb::object {
-                ScatteringComponent& s = nb::cast<ScatteringComponent&>(self);
-                return getScatteringPowerPython(s, self);
-            })
+            [](const ScatteringComponent& s){ return s.mpScattPow; })
         .def("__str__", [](const ScatteringComponent& s){ return obj_str(s); })
         ;
 }

@@ -144,9 +144,4 @@ def ImportFenskeHallZMatrix(cryst, src, named=False):
     m = ZScatterer2Molecule(z)
     cryst.RemoveScatterer(z)
     cryst.AddScatterer(m)
-    # TODO: this is a hack to keep a reference to the Crystal used for creation,
-    #  since with this function we can't use a custodian_and_ward.
-    #  It will just help avoiding deletion of the Crystal before the Molecule object.
-    m._crystal = cryst
-
     return m
