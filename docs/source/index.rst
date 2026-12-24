@@ -81,6 +81,7 @@ Table of contents
 
    Examples <examples/examples>
    Package API <api/pyobjcryst>
+   Shared reference counter <ownership-compatibility>
    release
    license
 
