@@ -35,7 +35,7 @@ from pyobjcryst._pyobjcryst import (
 )
 
 
-def create_singlecrystaldata_from_cif(file, crystal):
+def create_singlecrystaldata_from_cif(file, crystal, multiple=False):
     """Create a DiffractionDataSingleCrystal object from a CIF file.
 
     Note that this will use the last created Crystal as a reference structure.
@@ -47,18 +47,20 @@ def create_singlecrystaldata_from_cif(file, crystal):
                  If the string begins by 'http' it is assumed that it is an URL instead,
                  e.g. from the crystallography open database
     param crystal: the Crystal object which will be used for this single crystal data.
-    :return: the imported DiffractionDataSingleCrystal
+    param multiple: if True, all the datasets of the CIF are returned as a list,
+                 instead of only the last one.
+    :return: the imported DiffractionDataSingleCrystal, or a list if multiple is True
     :raises: ObjCrystException - if no DiffractionDataSingleCrystal object can be created
     """
     if isinstance(file, str):
-        if len(file) > 4:
-            if file[:4].lower() == "http":
-                return crcif(urlopen(file), crystal)
-        with open(file, "rb") as cif:  # Make sure file object is closed
-            c = crcif(cif, crystal)
+        if file[:4].lower() == "http":
+            data = crcif(urlopen(file), crystal)
+        else:
+            with open(file, "rb") as cif:  # Make sure file object is closed
+                data = crcif(cif, crystal)
     else:
-        c = crcif(file, crystal)
-    return c
+        data = crcif(file, crystal)
+    return data if multiple else data[-1]
 
 
 # PEP8

@@ -6,7 +6,10 @@ be released without the help of the garbage collector.
 """
 
 import gc
+import gzip
+import io
 import os
+import re
 import subprocess
 import sys
 import textwrap
@@ -22,13 +25,20 @@ from pyobjcryst.atom import Atom
 from pyobjcryst.crystal import Crystal, create_crystal_from_cif
 from pyobjcryst.diffractiondatasinglecrystal import (
     DiffractionDataSingleCrystal,
+    create_singlecrystaldata_from_cif,
 )
 from pyobjcryst.globaloptim import MonteCarlo
 from pyobjcryst.globals import (
     gCrystalRegistry,
+    gDiffractionDataSingleCrystalRegistry,
+    gOptimizationObjRegistry,
     gPowderPatternRegistry,
     gRefinableObjRegistry,
     gScattererRegistry,
+)
+from pyobjcryst.io import (
+    xml_cryst_file_load_all_object,
+    xml_cryst_file_save_global,
 )
 from pyobjcryst.lsq import LSQ
 from pyobjcryst.molecule import (
@@ -37,7 +47,10 @@ from pyobjcryst.molecule import (
     StretchModeBondLength,
     StretchModeTorsion,
 )
-from pyobjcryst.powderpattern import PowderPattern
+from pyobjcryst.powderpattern import (
+    PowderPattern,
+    create_powderpattern_from_cif,
+)
 from pyobjcryst.refinableobj import RefinableObj
 from pyobjcryst.scatteringpower import (
     ScatteringPowerAtom,
@@ -426,25 +439,154 @@ def test_parameter_owned_by_python(no_gc):
 # --- Files and the end of the process
 
 
+def registered():
+    return (
+        len(gCrystalRegistry),
+        len(gPowderPatternRegistry),
+        len(gDiffractionDataSingleCrystalRegistry),
+        len(gOptimizationObjRegistry),
+    )
+
+
+def two_blocks(first, second):
+    """A CIF file with two data blocks."""
+    text = ""
+    for name, block in (("one", first), ("two", second)):
+        text += re.sub(r"(?m)^data_\S*", "data_" + name, block, count=1) + "\n"
+    return io.BytesIO(text.encode())
+
+
+@pytest.fixture
+def project(tmp_path, no_gc):
+    """An XML file with a crystal, a pattern using it, and an
+    optimizer."""
+    crystal = create_crystal_from_cif(CIF)
+    pattern = PowderPattern()
+    pattern.SetPowderPatternX(np.linspace(0.1, 1, 101))
+    pattern.SetPowderPatternObs(np.ones(101))
+    pattern.AddPowderPatternDiffraction(crystal)
+    mc = MonteCarlo()
+    mc.AddRefinableObj(crystal)
+    mc.AddRefinableObj(pattern)
+    path = str(tmp_path / "project.xml")
+    xml_cryst_file_save_global(path)
+    return path
+
+
+def test_xml_objects_belong_to_the_caller(project):
+    before = registered()
+    objects = xml_cryst_file_load_all_object(project)
+    names = [o.GetClassName() for o in objects]
+    assert names[:2] == ["Crystal", "PowderPattern"]
+    assert type(objects[2]) is MonteCarlo
+    assert registered() != before
+    del objects
+    assert registered() == before
+
+
+def test_xml_result_ignored(project):
+    before = registered()
+    xml_cryst_file_load_all_object(project)
+    assert registered() == before
+
+
+def test_xml_optimizer_keeps_its_objects(project):
+    before = registered()
+    mc = xml_cryst_file_load_all_object(project)[-1]
+    assert registered() == tuple(n + d for n, d in zip(before, (1, 1, 0, 1)))
+    mc.Optimize(10)
+    del mc
+    assert registered() == before
+
+
+def test_xml_gz(project, tmp_path, no_gc):
+    path = str(tmp_path / "project.xmlgz")
+    with open(project, "rb") as xml, gzip.open(path, "wb") as xmlgz:
+        xmlgz.write(xml.read())
+    assert len(xml_cryst_file_load_all_object(path)) == 3
+
+
+def test_cif_with_several_crystals(no_gc):
+    before = registered()
+    with open(CIF) as f:
+        text = f.read()
+    crystals = create_crystal_from_cif(two_blocks(text, text), multiple=True)
+    assert len(crystals) == 2
+    assert [c.GetNbScatterer() > 0 for c in crystals] == [True, True]
+    last = crystals.pop()
+    del crystals
+    assert registered()[0] == before[0] + 1
+    assert last.GetNbScatterer() > 0
+    del last
+    assert registered() == before
+    # The same result type with one structure
+    assert len(create_crystal_from_cif(CIF, multiple=True)) == 1
+    assert registered() == before
+
+
+def test_cif_with_several_single_crystal_data(no_gc):
+    crystal = create_crystal_from_cif(CIF)
+    before = registered()
+    hkl = """data_x
+        loop_
+        _refln_index_h
+        _refln_index_k
+        _refln_index_l
+        _refln_F_squared_meas
+        _refln_F_squared_sigma
+        1 1 1 %d 1
+        2 0 0 20 1
+        """
+    cif = [textwrap.dedent(hkl % n) for n in (10, 30)]
+    data = create_singlecrystaldata_from_cif(
+        two_blocks(*cif), crystal, multiple=True
+    )
+    assert sorted(d.GetIobs()[0] for d in data) == [10, 30]
+    del data
+    assert registered() == before
+    last = create_singlecrystaldata_from_cif(two_blocks(*cif), crystal)
+    assert last.GetIobs()[0] == 30
+    assert registered()[2] == before[2] + 1
+
+
+def test_cif_with_several_powder_patterns(no_gc):
+    before = registered()
+    head = """data_x
+        _diffrn_radiation_wavelength 1.54
+        loop_
+        _pd_proc_2theta_corrected
+        _pd_meas_counts_total
+        """
+    rows = [
+        "".join(f"{10 + i / 10} {n + i}\n" for i in range(50))
+        for n in (100, 200)
+    ]
+    cif = [textwrap.dedent(head) + r for r in rows]
+    patterns = create_powderpattern_from_cif(two_blocks(*cif), multiple=True)
+    assert [p.GetPowderPatternObs()[0] for p in patterns] == [100, 200]
+    del patterns
+    assert registered() == before
+    one = create_powderpattern_from_cif(two_blocks(*cif))
+    assert type(one) is PowderPattern
+
+
 @pytest.mark.parametrize(
     "script",
     [
-        # Objects of a file are only found in the global registries.
+        # All objects of a file are returned, and still alive at the exit.
         """
-        xml_cryst_file_load_all_object(path)
-        gc.collect()
-        assert len(gCrystalRegistry) == len(gPowderPatternRegistry) == 1
-        crystal = gCrystalRegistry[0]
-        pattern = gPowderPatternRegistry[0]
+        crystal, pattern, mc = xml_cryst_file_load_all_object(path)
+        assert crystal is gCrystalRegistry[0]
+        assert pattern is gPowderPatternRegistry[0]
         assert pattern.GetPowderPatternComponent(0).GetCrystal() is crystal
-        assert len(gOptimizationObjRegistry) == 1
+        assert mc is gOptimizationObjRegistry.GetObj(0)
         """,
         # Loaded twice, with all wrappers alive at the exit.
         """
         first = xml_cryst_file_load_all_object(path)
         second = xml_cryst_file_load_all_object(path)
-        assert len(first) == len(second) == 2
-        assert len(set(first + second)) == 4
+        assert len(first) == len(second) == 3
+        assert len({id(o) for o in first + second}) == 6
         """,
         # An invalid file does not leave any object.
         """

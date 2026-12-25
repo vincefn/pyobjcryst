@@ -27,7 +27,7 @@ struct PyPowderPattern : PowderPattern {
 
 namespace {
 
-ObjCryst::ref<PowderPattern> _CreatePowderPatternFromCIF_file(nb::object input)
+nb::list _CreatePowderPatternFromCIF_file(nb::object input)
 {
     MuteObjCrystUserInfo muzzle;
     CaptureStdOut gag;
@@ -38,7 +38,7 @@ ObjCryst::ref<PowderPattern> _CreatePowderPatternFromCIF_file(nb::object input)
     const auto& roots = loaded.GetRefinableRoots();
     if (roots.empty())
         throw ObjCrystException("Cannot create powder pattern from CIF");
-    return publish_last<PowderPattern>(roots);
+    return publish_loaded(roots);
 }
 
 PowderPattern* _CreatePowderPatternFromCIF_obj(nb::object input, PowderPattern& pp)

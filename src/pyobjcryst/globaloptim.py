@@ -199,9 +199,6 @@ class OptimizationObjRegistryWrapper(OptimizationObjRegistry):
     """
 
     def GetObj(self, i):
-        o = self._GetObj(i)
-        # TODO
-        print("Casting OptimizationObj to MonteCarlo and wrapping..")
         # We get the object as an OptimizationObj, which prevents access to some functions
         # So we use this function to cast to a MonteCarloObj
         o = self._getObjCastMonteCarlo(i)

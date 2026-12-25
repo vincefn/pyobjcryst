@@ -26,23 +26,6 @@ using namespace ObjCryst;
 
 namespace {
 
-// Objects loaded from files, which can only be found in the global registries.
-// The optimizers are destroyed before the objects they use.
-struct KeptObjects {
-    std::vector<ObjCryst::ref<RefinableObj>> roots;
-    std::vector<std::unique_ptr<OptimizationObj>> optimizers;
-    void clear() { optimizers.clear(); roots.clear(); }
-};
-
-// Never destroyed: it is cleared by atexit while Python still works
-KeptObjects& kept_objects()
-{
-    static KeptObjects* kept = new KeptObjects;
-    return *kept;
-}
-
-} // namespace
-
 void publish_root(RefinableObj& root)
 {
     if (auto* c = dynamic_cast<Crystal*>(&root))
@@ -55,11 +38,33 @@ void publish_root(RefinableObj& root)
         throw ObjCrystException("Cannot register an object of class " + root.GetClassName());
 }
 
-void keep_loaded(const ObjCryst::ref<RefinableObj>& root) { kept_objects().roots.push_back(root); }
+} // namespace
+
+nb::list publish_loaded(const std::vector<ObjCryst::ref<RefinableObj>>& roots)
+{
+    nb::list objects;
+    for (const auto& root : roots) {
+        publish_root(*root);
+        objects.append(nb::cast(root));
+    }
+    return objects;
+}
 
 namespace {
 
-void _XMLCrystFileLoadAllObject(nb::object input, const bool verbose = false)
+// Give an optimizer to Python, with the class used there
+nb::object give_optimizer(std::unique_ptr<OptimizationObj> optimizer)
+{
+    auto* mc = dynamic_cast<MonteCarloObj*>(optimizer.get());
+    if (mc == nullptr)
+        throw ObjCrystException("Cannot use this optimizer from Python: " + optimizer->GetName());
+    nb::object type = nb::module_::import_("pyobjcryst.globaloptim").attr("MonteCarlo");
+    nb::object result = nb::inst_take_ownership(type, mc);
+    optimizer.release();
+    return result;
+}
+
+nb::list _XMLCrystFileLoadAllObject(nb::object input, const bool verbose = false)
 {
     MuteObjCrystUserInfo muzzle;
     CaptureStdOut gag;
@@ -74,14 +79,12 @@ void _XMLCrystFileLoadAllObject(nb::object input, const bool verbose = false)
     for (RefinableObj* obj : gTopRefinableObjRegistry)
         if (obj->has_owner()) existing.emplace_back(obj);
     LoadedObjects loaded = XMLCrystFileLoadOwnedObjects(in, existing);
-    for (const auto& root : loaded.GetRefinableRoots()) {
-        publish_root(*root);
-        keep_loaded(root);
-    }
+    nb::list objects = publish_loaded(loaded.GetRefinableRoots());
     for (auto& optimizer : loaded.TakeOptimizerRoots()) {
         gOptimizationObjRegistry.Register(*optimizer);
-        kept_objects().optimizers.push_back(std::move(optimizer));
+        objects.append(give_optimizer(std::move(optimizer)));
     }
+    return objects;
 }
 
 void _XMLCrystFileSaveGlobal(nb::object output)
@@ -95,9 +98,6 @@ void _XMLCrystFileSaveGlobal(nb::object output)
 
 void wrap_io(nb::module_& m)
 {
-    nb::module_::import_("atexit").attr("register")(
-        nb::cpp_function([]() { kept_objects().clear(); }));
-
     nb::class_<XMLCrystTag>(m, "XMLCrystTag")
         .def(nb::init<const std::string&, const bool, const bool>(),
              nb::arg("tagName"), nb::arg("isEndTag") = false, nb::arg("isEmptyTag") = false)

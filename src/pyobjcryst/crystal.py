@@ -983,11 +983,10 @@ def create_crystal_from_cif(
           If True, only one will be created per element.
     :param connectAtoms: if True, call Crystal::ConnectAtoms to try to create
           as many Molecules as possible from the list of imported atoms.
-    :param multiple: if True, all structures from the CIF will be imported, but
-        the returned Crystal object and those created in the global registry
-        will not have been created in python, and so will miss the derived
-        functions for display & widget.
-    :return: the imported Crystal structure
+    :param multiple: if True, all structures from the CIF will be imported, and
+        returned as a list. These Crystal objects will not have been created in
+        python, and so will miss the derived functions for display & widget.
+    :return: the imported Crystal structure, or a list if multiple is True
     :raises: ObjCrystException - if no Crystal object can be imported
     """
     if multiple:

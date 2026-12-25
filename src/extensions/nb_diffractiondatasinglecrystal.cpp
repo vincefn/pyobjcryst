@@ -18,7 +18,7 @@ using namespace ObjCryst;
 
 namespace {
 
-ObjCryst::ref<DiffractionDataSingleCrystal> _CreateSingleCrystalDataFromCIF(nb::object input, Crystal& cryst)
+nb::list _CreateSingleCrystalDataFromCIF(nb::object input, Crystal& cryst)
 {
     MuteObjCrystUserInfo muzzle;
     CaptureStdOut gag;
@@ -30,7 +30,7 @@ ObjCryst::ref<DiffractionDataSingleCrystal> _CreateSingleCrystalDataFromCIF(nb::
     const auto& roots = loaded.GetRefinableRoots();
     if (roots.empty())
         throw ObjCrystException("Cannot create single crystal diffraction data from CIF");
-    return publish_last<DiffractionDataSingleCrystal>(roots);
+    return publish_loaded(roots);
 }
 
 void _setIobs(DiffractionDataSingleCrystal& diff, nb::object iobs)

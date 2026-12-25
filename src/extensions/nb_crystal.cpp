@@ -155,9 +155,9 @@ void _ImportCrystalFromCIF(Crystal& cryst, nb::object input,
         oneScatteringPowerPerElement, connectAtoms, &cryst);
 }
 
-ObjCryst::ref<Crystal> _CreateCrystalFromCIF(nb::object input,
-                                             const bool oneScatteringPowerPerElement = false,
-                                             const bool connectAtoms = false)
+nb::list _CreateCrystalFromCIF(nb::object input,
+                               const bool oneScatteringPowerPerElement = false,
+                               const bool connectAtoms = false)
 {
     MuteObjCrystUserInfo muzzle;
     CaptureStdOut gag;
@@ -171,7 +171,7 @@ ObjCryst::ref<Crystal> _CreateCrystalFromCIF(nb::object input,
         throw ObjCrystException("Cannot create crystal from CIF");
     for (const auto& root : roots)
         dynamic_cast<Crystal&>(*root).SetReuseScatteringPowers(true);
-    return publish_last<Crystal>(roots);
+    return publish_loaded(roots);
 }
 
 } // namespace
