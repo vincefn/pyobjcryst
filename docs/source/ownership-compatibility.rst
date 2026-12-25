@@ -220,10 +220,10 @@ What was tested
      - Now
    * - pyobjcryst tests, macOS arm64, Python 3.12
      - 224 pass
-     - 256 pass, 32 are new
+     - 259 pass, 35 are new
    * - Same, Linux x86-64, Python 3.15 (GitHub)
      - not run
-     - 249 pass
+     - 256 pass
    * - Same, with address and undefined behaviour sanitizers, macOS
      - not run
      - no error

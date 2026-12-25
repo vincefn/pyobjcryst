@@ -334,6 +334,51 @@ def test_components_outlive_powder_pattern(no_gc):
     assert diffraction.GetCrystal().GetNbScatterer() == 1
 
 
+@pytest.mark.parametrize("computed", [False, True])
+def test_components_without_powder_pattern(no_gc, computed):
+    # Whatever needs the deleted pattern raises, even if already computed
+    pattern, background, diffraction = make_pattern(make_crystal())
+    if computed:
+        pattern.Prepare()
+        assert diffraction.GetPowderPatternCalc().sum() > 0
+        assert background.GetPowderPatternCalc().sum() > 0
+    del pattern
+    lsq = LSQ()
+    lsq.SetRefinedObj(diffraction, 0, True, True)
+    for function in (
+        diffraction.GetPowderPatternCalc,
+        diffraction.GetFhklCalcSq,
+        diffraction.GetTheta,
+        diffraction.GetWavelength,
+        diffraction.GetRadiation,
+        lambda: diffraction.GetReflProfile(0),
+        lambda: diffraction.SetExtractionMode(True, True),
+        lambda: diffraction.ExtractLeBail(1),
+        lambda: lsq.Refine(1, True, True),
+        background.GetPowderPatternCalc,
+        background.OptimizeBayesianBackground,
+    ):
+        with pytest.raises(ObjCrystException, match="live parent pattern"):
+            function()
+    # The data of the components themselves are still available
+    assert diffraction.GetProfile() is diffraction.GetProfile()
+    assert diffraction.GetNbPar() > 0
+    assert list(background.GetInterpPointsY()) == [1, 1, 1]
+
+
+def test_refined_powder_pattern_stays_for_its_components(no_gc):
+    pattern, background, diffraction = make_pattern(make_crystal())
+    ref = weakref.ref(pattern)
+    lsq = LSQ()
+    lsq.SetRefinedObj(pattern, 0, True, True)
+    del pattern
+    assert diffraction.GetPowderPatternCalc().size == 501
+    del lsq
+    assert ref() is None
+    with pytest.raises(ObjCrystException, match="live parent pattern"):
+        diffraction.GetPowderPatternCalc()
+
+
 def test_removed_molecule_parts_stay_valid():
     crystal, mol = make_molecule()
     bond = mol.GetBond(3)
