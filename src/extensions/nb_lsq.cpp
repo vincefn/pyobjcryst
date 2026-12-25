@@ -64,11 +64,23 @@ void _SetRefinedObj(LSQNumObj& lsq, nb::object obj,
     lsq.SetRefinedObj(extractRefinableObjArg(obj), LSQFuncIndex, init, recursive);
 }
 
+// The references of MonteCarlo.GetLSQObj() are reported by the MonteCarlo
+int lsq_traverse(PyObject* self, visitproc visit, void* arg)
+{
+    Py_VISIT(Py_TYPE(self));
+    if (!owns_cpp_object(self)) return 0;
+    return visit_refs(nb::inst_ptr<LSQNumObj>(self)->GetRefinedObjOwner(), visit, arg);
+}
+
+PyType_Slot lsq_slots[] = {
+    {Py_tp_traverse, reinterpret_cast<void*>(&lsq_traverse)},
+    {0, nullptr}};
+
 } // namespace
 
 void wrap_lsq(nb::module_& m)
 {
-    nb::class_<LSQNumObj>(m, "LSQ")
+    nb::class_<LSQNumObj>(m, "LSQ", nb::type_slots(lsq_slots))
         .def(nb::init<>())
         .def("SetParIsFixed",
              nb::overload_cast<const std::string&, const bool>(&LSQNumObj::SetParIsFixed),

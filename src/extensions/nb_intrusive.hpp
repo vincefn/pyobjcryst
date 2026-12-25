@@ -13,6 +13,7 @@
 #define PYOBJCRYST_NB_INTRUSIVE_HPP
 
 #include <type_traits>
+#include <utility>
 
 #include <nanobind/nanobind.h>
 #include <ObjCryst/RefinableObj/IntrusiveRef.h>
@@ -37,6 +38,23 @@ nb::intrusive_ptr<T> intrusive_holder()
     return nb::intrusive_ptr<T>([](T* obj, PyObject* wrapper) noexcept {
         obj->set_self_py(wrapper);
     });
+}
+
+// Let the garbage collector see the C++ references of an optimizer to the objects
+// it refines, to free an object which has its own optimizer as an attribute. Each
+// reference must be reported only once: see its use for LSQ and MonteCarlo.
+template <class Refs>
+int visit_refs(const Refs& refs, visitproc visit, void* arg)
+{
+    for (const auto& obj : refs) Py_VISIT(obj->self_py());
+    return 0;
+}
+
+// True if the C++ object belongs to this wrapper, and not to another object
+inline bool owns_cpp_object(PyObject* self)
+{
+    const std::pair<bool, bool> state = nb::inst_state(self);
+    return state.first && state.second;
 }
 
 namespace nanobind {

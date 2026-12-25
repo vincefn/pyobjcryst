@@ -57,6 +57,19 @@ void mc_pt(MonteCarloObj& obj, long nbSteps, const bool silent,
     obj.RunParallelTempering(nbSteps, silent, finalcost, maxTime);
 }
 
+int mc_traverse(PyObject* self, visitproc visit, void* arg)
+{
+    Py_VISIT(Py_TYPE(self));
+    if (!owns_cpp_object(self)) return 0;
+    const MonteCarloObj* mc = nb::inst_ptr<MonteCarloObj>(self);
+    if (int ret = visit_refs(mc->GetRefinedObjOwner(), visit, arg)) return ret;
+    return visit_refs(mc->GetLSQObj().GetRefinedObjOwner(), visit, arg);
+}
+
+PyType_Slot mc_slots[] = {
+    {Py_tp_traverse, reinterpret_cast<void*>(&mc_traverse)},
+    {0, nullptr}};
+
 } // namespace
 
 void wrap_globaloptim(nb::module_& m)
@@ -82,7 +95,7 @@ void wrap_globaloptim(nb::module_& m)
         .export_values()
         ;
 
-    nb::class_<MonteCarloObj, PyMonteCarloObj>(m, "MonteCarlo")
+    nb::class_<MonteCarloObj, PyMonteCarloObj>(m, "MonteCarlo", nb::type_slots(mc_slots))
         .def(nb::init<>())
         .def(nb::init<const std::string&>(), nb::arg("name"))
         .def("RandomizeStartingConfig", &MonteCarloObj::RandomizeStartingConfig)
