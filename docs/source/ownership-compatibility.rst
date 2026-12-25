@@ -13,9 +13,15 @@ In short
 
 * No class or function was removed, and arguments did not change.
 * Refinement results are the same, within the last digits.
-* **One change can break working code: an object no longer keeps its parent.**
-  Keep a reference to the ``Crystal``, ``PowderPattern`` or ``Molecule`` as long
-  as you use its parts.
+* **Two changes can break working code:**
+
+  1. An object no longer keeps its parent. Keep a reference to the ``Crystal``,
+     ``PowderPattern`` or ``Molecule`` as long as you use its parts.
+  2. Objects loaded from a file belong to the caller. Keep the result of the
+     loading function: the global registries do not keep the objects alive.
+
+* The rule is the same everywhere: an object exists as long as Python, or
+  another object which owns it, uses it. ``del x`` only removes one reference.
 * Several cases which crashed or read deleted memory now work, or raise an
   ``ObjCrystException``.
 
@@ -95,6 +101,72 @@ These do keep the objects they use, as before: ``LSQ`` and ``MonteCarlo`` the
 refined objects, a diffraction phase or single crystal data their crystal, a
 crystal its scatterers and scattering powers.
 
+=====================================
+Keep the objects you load from a file
+=====================================
+
+All loading functions now return all the objects they create, and nothing else
+keeps them. Before, the objects of an XML file, and all but one of a CIF file
+with several structures, stayed in memory until the end of Python.
+
+The global registries (``gCrystalRegistry``...) list the existing objects, but do
+not keep them alive. This worked before, and now raises an
+``ObjCrystException``, because the result is not used:
+
+.. code-block:: python
+
+   # raises ObjCrystException
+   xml_cryst_file_load_all_object("project.xml")
+   crystal = gCrystalRegistry[0]
+
+This works with both versions:
+
+.. code-block:: python
+
+   # works
+   objects = xml_cryst_file_load_all_object("project.xml")
+   crystal = gCrystalRegistry[0]
+
+What is returned:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Function
+     - Before
+     - Now
+   * - ``xml_cryst_file_load_all_object()``
+     - list of crystals, patterns and single crystal data
+     - same list, followed by the ``MonteCarlo`` objects
+   * - ``create_crystal_from_cif()``
+     - first structure
+     - no change
+   * - ``create_crystal_from_cif(multiple=True)``
+     - one ``Crystal``
+     - list of all crystals, even if there is only one
+   * - ``create_powderpattern_from_cif()``
+     - one pattern
+     - no change, or a list of all patterns with ``multiple=True``
+   * - ``create_singlecrystaldata_from_cif()``
+     - last dataset
+     - no change, or a list of all datasets with ``multiple=True``
+
+* Code which unpacks the XML result, or uses its last item, must take the
+  ``MonteCarlo`` objects into account.
+* A ``MonteCarlo`` object keeps the crystals and patterns it refines: delete it
+  too to free them.
+* The low-level functions of ``pyobjcryst._pyobjcryst`` (``CreateCrystalFromCIF``,
+  ``CreateSingleCrystalDataFromCIF``, ``XMLCrystFileLoadAllObject``, and
+  ``CreatePowderPatternFromCIF`` without a pattern) always return a list.
+
+Many files can be loaded in a loop, for example to find the phases of a pattern:
+
+.. code-block:: python
+
+   # works
+   for name in cif_files:
+       crystal = create_crystal_from_cif(name)  # the previous one is deleted
+
 =============
 Other changes
 =============
@@ -105,8 +177,8 @@ Other changes
 * A copied ``Atom`` keeps its scattering power, but no longer the original atom.
 * An error while loading an XML file leaves no object in the global registries.
   Before, the crystals already read stayed there.
-* A CIF file with several structures gives one ``Crystal`` for each. The last
-  one is returned, all are in ``gCrystalRegistry``.
+* A CIF file with several structures gives one ``Crystal`` for each, with
+  ``multiple=True``.
 * ``Register()`` and ``DeRegister()`` raise an ``ObjCrystException`` for the
   registries managed by an object, such as ``crystal.GetScattererRegistry()``.
   Use ``AddScatterer()``, ``RemoveScatterer()``...
@@ -148,10 +220,10 @@ What was tested
      - Now
    * - pyobjcryst tests, macOS arm64, Python 3.12
      - 224 pass
-     - 249 pass, 25 are new
+     - 259 pass, 35 are new
    * - Same, Linux x86-64, Python 3.15 (GitHub)
      - not run
-     - 249 pass
+     - 256 pass
    * - Same, with address and undefined behaviour sanitizers, macOS
      - not run
      - no error
@@ -169,6 +241,8 @@ What was tested
   same fits, space group and phase analysis. The GoF of some space groups varies
   by less than 0.01%, also between runs of the previous bindings. Monte-Carlo
   results are random, and were not compared.
+* Loading 300 times a CIF file with two structures, or an XML file, without
+  garbage collection: the memory grows by 1 and 2 MB, instead of 86 and 182 MB.
 * Downstream package: the 3 failures have one cause, a phase used after its
   pattern was deleted, as in the first example above. One of its functions is
   also concerned, not only its tests. Fits give the same parameters and Rwp to 10

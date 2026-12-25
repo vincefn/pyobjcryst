@@ -602,7 +602,7 @@ class PowderPattern(PowderPattern_objcryst):
         return res
 
 
-def create_powderpattern_from_cif(file):
+def create_powderpattern_from_cif(file, multiple=False):
     """
     Create a crystal object from a CIF file or URL
     Example from Acta Cryst. (2012). B68, 407-411 (https://doi.org/10.1107/S0108768112019994),
@@ -613,17 +613,19 @@ def create_powderpattern_from_cif(file):
     :param file: the filename/URL or python file object (need to open with mode='rb')
                  If the string begins by 'http' it is assumed that it is an URL instead,
                  e.g. from the crystallography open database
-    :return: the imported PowderPattern
+    :param multiple: if True, all the powder patterns of the CIF are imported, and
+                 returned as a list. They miss the python functions, e.g. for plots.
+    :return: the imported PowderPattern, or a list if multiple is True
     :raises: ObjCrystException - if no PowderPattern object can be imported
     """
-    p = PowderPattern()
+    args = () if multiple else (PowderPattern(),)
     if isinstance(file, str):
         if len(file) > 4:
             if file[:4].lower() == "http":
-                return CreatePowderPatternFromCIF_orig(urlopen(file), p)
+                return CreatePowderPatternFromCIF_orig(urlopen(file), *args)
         with open(file, "rb") as cif:  # Make sure file object is closed
-            return CreatePowderPatternFromCIF_orig(cif, p)
-    return CreatePowderPatternFromCIF_orig(file, p)
+            return CreatePowderPatternFromCIF_orig(cif, *args)
+    return CreatePowderPatternFromCIF_orig(file, *args)
 
 
 def wrap_boost_powderpattern(c: PowderPattern):

@@ -267,23 +267,10 @@ inline nb::list scattcomplist_to_pylist(const ObjCryst::ScatteringComponentList&
 }
 
 // ---------------------------------------------------------------------------
-// Objects loaded from a file and only listed in the global registries: publish
-// them there, and keep them alive until the end of Python (see nb_io.cpp)
+// Objects loaded from a file: list them in the global registries, and return all
+// of them, as the registries do not keep them alive (see nb_io.cpp)
 // ---------------------------------------------------------------------------
-void publish_root(ObjCryst::RefinableObj& root);
-void keep_loaded(const ObjCryst::ref<ObjCryst::RefinableObj>& root);
-
-// Publish all objects read from a CIF, and return the last one. The others can
-// only be found in the registries, so they are kept alive.
-template <class T>
-ObjCryst::ref<T> publish_last(const std::vector<ObjCryst::ref<ObjCryst::RefinableObj>>& roots)
-{
-    for (const auto& root : roots) {
-        publish_root(*root);
-        if (root != roots.back()) keep_loaded(root);
-    }
-    return ObjCryst::ref<T>(&dynamic_cast<T&>(*roots.back()));
-}
+nb::list publish_loaded(const std::vector<ObjCryst::ref<ObjCryst::RefinableObj>>& roots);
 
 // ---------------------------------------------------------------------------
 // pyIterableToSet — Python iterable -> std::set<T*>

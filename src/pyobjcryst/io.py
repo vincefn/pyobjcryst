@@ -42,27 +42,22 @@ from pyobjcryst._pyobjcryst import (
 )
 from pyobjcryst._pyobjcryst import XMLCrystTag
 
-from .globals import gTopRefinableObjRegistry
-
 
 def xml_cryst_file_load_all_object(file, verbose=False):
     """
     Load all objects from an ObjCryst-formatted .xml or .xmlgz file
     :param file: the filename or python file object (need to open with mode='rb')
     :param verbose: if True, some information about the loaded objects is printed
-    :return: a list of the imported top-level objects (Crystal,
-             DiffractionDataSingleCrystal, PowderPattern)
+    :return: a list of all the imported top-level objects: Crystal,
+             DiffractionDataSingleCrystal and PowderPattern, then MonteCarlo.
+             Keep this list, or the objects you need: the global registries
+             only list the objects, and do not keep them alive.
     """
-    nb0 = len(gTopRefinableObjRegistry)
     if isinstance(file, str):
-        if os.path.splitext(file)[-1] == ".xmlgz":
-            o = gzip.open(file, mode="rb")
-            XMLCrystFileLoadAllObject_orig(o, verbose=verbose)
-        else:
-            XMLCrystFileLoadAllObject_orig(open(file, "rb"), verbose=verbose)
-    else:
-        XMLCrystFileLoadAllObject_orig(file, verbose=verbose)
-    return gTopRefinableObjRegistry[nb0:]
+        is_gz = os.path.splitext(file)[-1] == ".xmlgz"
+        with gzip.open(file, "rb") if is_gz else open(file, "rb") as o:
+            return XMLCrystFileLoadAllObject_orig(o, verbose=verbose)
+    return XMLCrystFileLoadAllObject_orig(file, verbose=verbose)
 
 
 def xml_cryst_file_save_global(file):
