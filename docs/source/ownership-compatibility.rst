@@ -195,18 +195,24 @@ Memory, what remains
 ====================
 
 Objects are deleted as soon as they are not used, without waiting for the
-garbage collector. As before, an optimizer stored as an attribute of an object
-it refines makes a cycle which is never released:
+garbage collector. The exception is an optimizer stored as an attribute of the
+object it refines, which makes a cycle. Before, it was never released. Now the
+garbage collector releases it, for ``LSQ`` and ``MonteCarlo``:
 
 .. code-block:: python
 
    # works
    pattern = make_pattern()
-   pattern.lsq = LSQ()  # never released, neither is the pattern
+   pattern.lsq = LSQ()
    pattern.lsq.SetRefinedObj(pattern, 0, True, True)
+   del pattern  # released by the next garbage collection
 
-Delete the attribute (``del pattern.lsq``), or reuse the same pattern, when
-many patterns are created in one process.
+* Python does not know how much memory C++ uses, and can wait for many patterns
+  before a collection. In a loop over large patterns, call ``gc.collect()`` or
+  delete the attribute (``del pattern.lsq``).
+* This does not work for an attribute of a part of the refined object, such as
+  ``crystal.lsq`` for a least squares refinement of the pattern of this crystal.
+  This is still never released: delete the attribute.
 
 ===============
 What was tested
@@ -220,7 +226,7 @@ What was tested
      - Now
    * - pyobjcryst tests, macOS arm64, Python 3.12
      - 224 pass
-     - 259 pass, 35 are new
+     - 271 pass, 47 are new
    * - Same, Linux x86-64, Python 3.15 (GitHub)
      - not run
      - 256 pass
@@ -246,6 +252,7 @@ What was tested
 * Downstream package: the 3 failures have one cause, a phase used after its
   pattern was deleted, as in the first example above. One of its functions is
   also concerned, not only its tests. Fits give the same parameters and Rwp to 10
-  digits or more, the time and memory are the same.
+  digits or more, in the same time. Its patterns, which store their ``LSQ``, are
+  now released: 1 left after 94 fits, instead of 94.
 * Not tested: Windows, other Python versions, LeakSanitizer, other packages using
   pyobjcryst such as those of diffpy.

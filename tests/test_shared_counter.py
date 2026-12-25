@@ -267,6 +267,86 @@ def test_optimizers_release_their_objects(no_gc):
     assert ref() is None
 
 
+class SingleCrystalData(DiffractionDataSingleCrystal):
+    """A Python subclass, which accepts new attributes."""
+
+
+def refine_with_lsq(obj):
+    lsq = LSQ()
+    lsq.SetRefinedObj(obj, 0, True, True)
+    lsq.PrepareRefParList(True)
+    obj.compiled = lsq.GetCompiledRefinedObj()
+    return lsq
+
+
+def refine_with_mc(obj):
+    mc = MonteCarlo()
+    mc.AddRefinableObj(obj)
+    return mc
+
+
+def refine_with_mc_lsq(obj):
+    mc = refine_with_mc(obj)
+    mc.InitLSQ()
+    return mc
+
+
+@pytest.mark.parametrize(
+    "refine", [refine_with_lsq, refine_with_mc, refine_with_mc_lsq]
+)
+@pytest.mark.parametrize("kind", ["crystal", "pattern", "single crystal"])
+def test_optimizer_as_attribute(refine, kind):
+    """The garbage collector frees an object which has its optimizer."""
+    gc.collect()
+    count = gRefinableObjRegistry.GetNb()
+    obj = crystal = make_crystal()
+    if kind == "pattern":
+        obj = make_pattern(crystal)[0]
+    elif kind == "single crystal":
+        obj = SingleCrystalData(crystal)
+    obj.optimizer = refine(obj)
+    ref = weakref.ref(obj)
+    # Used by python, then only by its own optimizer
+    gc.collect()
+    assert ref() is obj and obj.optimizer is not None
+    del obj, crystal
+    gc.collect()
+    assert ref() is None
+    assert gRefinableObjRegistry.GetNb() == count
+
+
+def test_optimizer_references_reported_once():
+    """More references than the real ones could free a used object."""
+    pattern = make_pattern(make_crystal())[0]
+    mc = refine_with_mc(pattern)
+    assert gc.get_referents(mc).count(pattern) == 1
+    mc.InitLSQ()
+    assert gc.get_referents(mc).count(pattern) == 2
+    assert gc.get_referents(mc.GetLSQObj()).count(pattern) == 0
+    lsq = refine_with_lsq(pattern)
+    assert gc.get_referents(lsq).count(pattern) == 1
+    assert gc.get_referents(LSQ()).count(pattern) == 0
+
+
+def test_garbage_collector_keeps_used_objects():
+    crystal = make_crystal()
+    lsq = refine_with_lsq(make_pattern(crystal)[0])
+    mc = refine_with_mc_lsq(make_pattern(crystal)[0])
+    mc.itself = mc
+    mc_lsq = mc.GetLSQObj()
+    del mc
+    # The patterns are only used by the optimizers
+    for i in range(3):
+        gc.collect()
+    for optimizer in (lsq, mc_lsq):
+        optimizer.PrepareRefParList(True)
+        assert optimizer.GetCompiledRefinedObj().GetNbPar() > 0
+        assert optimizer.ChiSquare() >= 0
+    del lsq, optimizer, mc_lsq
+    gc.collect()
+    assert crystal.GetScatt("C1").X == pytest.approx(0.1)
+
+
 def test_parameters_of_compiled_list():
     # The compiled list contains C++ proxies, a class without a binding
     crystal = make_crystal()
