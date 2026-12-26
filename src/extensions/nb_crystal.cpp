@@ -169,8 +169,6 @@ ObjCryst::ref<Crystal> _CreateCrystalFromCIF(nb::object input,
     const auto& roots = loaded.GetRefinableRoots();
     if (roots.empty())
         throw ObjCrystException("Cannot create crystal from CIF");
-    for (const auto& root : roots)
-        dynamic_cast<Crystal&>(*root).SetReuseScatteringPowers(true);
     return publish_last<Crystal>(roots);
 }
 
@@ -186,14 +184,12 @@ void wrap_crystal(nb::module_& m)
         .def("__init__", [](Crystal* self, REAL a, REAL b, REAL c,
                             const std::string& sgId) {
                  new (self) Crystal(a, b, c, sgId);
-                 self->SetReuseScatteringPowers(true);
              },
              nb::arg("a"), nb::arg("b"), nb::arg("c"), nb::arg("SpaceGroupId"))
         .def("__init__", [](Crystal* self, REAL a, REAL b, REAL c,
                             REAL al, REAL be, REAL ga,
                             const std::string& sgId) {
                  new (self) Crystal(a, b, c, al, be, ga, sgId);
-                 self->SetReuseScatteringPowers(true);
              },
              nb::arg("a"), nb::arg("b"), nb::arg("c"),
              nb::arg("alpha"), nb::arg("beta"), nb::arg("gamma"),
