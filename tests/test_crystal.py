@@ -26,6 +26,7 @@ from testutils import (
 
 from pyobjcryst.atom import Atom
 from pyobjcryst.crystal import Crystal
+from pyobjcryst.molecule import Molecule
 from pyobjcryst.scatteringpower import ScatteringPowerAtom
 
 
@@ -270,6 +271,24 @@ def test_xml_input_restores_scattering_powers():
     assert tuple(reloaded.GetColourRGB()) == (1.0, 0.0, 0.0)
     assert not reloaded.GetPar("Biso").IsFixed()
     assert power.GetSymbol() == "O"
+
+
+def test_removed_molecule_keeps_crystal():
+    # Test a molecule removed from its crystal, which still exists
+    # Expected: The molecule can still be used, and added to the crystal again.
+    crystal = Crystal(5, 6, 7, "P1")
+    power = ScatteringPowerAtom("C", "C", 1.0)
+    crystal.AddScatteringPower(power)
+    molecule = Molecule(crystal, "mol")
+    molecule.AddAtom(0, 0, 0, power, "C1")
+    molecule.AddAtom(0, 0, 1.5, power, "C2")
+    crystal.AddScatterer(molecule)
+    crystal.RemoveScatterer(molecule)
+    assert crystal.GetNbScatterer() == 0
+    assert molecule.GetCrystal() is crystal
+    assert len(molecule.GetScatteringComponentList()) == 2
+    crystal.AddScatterer(molecule)
+    assert crystal.GetNbScatterer() == 1
 
 
 if __name__ == "__main__":
