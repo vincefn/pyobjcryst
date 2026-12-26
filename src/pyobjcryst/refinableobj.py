@@ -32,14 +32,8 @@ Changes from ObjCryst::RefinablePar
 - The constructor has been changed to accept a double, rather than a pointer to
   a double.
 - The copy and default constructors and Init are not wrapped in order to avoid
-  memory corruption. Since boost cannot implicitly handle double* object, a
-  wrapper class had to be created. However, this wrapper class cannot be used
-  to convert RefinablePar objected created in c++.  Thus,
-  ObjCryst::RefinablePar objects created in c++ are passed into python as
-  instances of _RefinablePar, which is a python wrapper around
-  ObjCryst::RefinablePar. The RefinablePar python class is a wrapper around
-  the C++ class PyRefinablePar, which manages its own double*.  These python
-  classes are interchangeable once instantiated, so users should not notice.
+  memory corruption.
+- The same class is used for the parameters created in Python and in C++.
 - XML input/output are not exposed.
 
 Changes from ObjCryst::RefinableObjClock

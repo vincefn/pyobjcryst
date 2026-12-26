@@ -173,6 +173,8 @@ Other changes
 
 * The value of a parameter deleted with its object raises an
   ``ObjCrystException``, instead of a ``TypeError`` with a ``RuntimeWarning``.
+* All the parameters are ``RefinablePar`` objects. Before, those created in C++ were
+  ``_RefinablePar``, which is now another name for the same class.
 * Objects removed from their parent stay valid, and can be added again.
 * ``crystal.XMLInput()`` always replaces the scattering powers: use
   ``crystal.GetScatteringPower()`` again after it. Before, an equivalent one was
