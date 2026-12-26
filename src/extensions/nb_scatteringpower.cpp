@@ -74,7 +74,7 @@ void wrap_scatteringpower(nb::module_& m)
     m.attr("refpartype_scattpow_temperature") = gpRefParTypeScattPowTemperature;
     m.attr("gScatteringPowerRegistry")        = &gScatteringPowerRegistry;
 
-    nb::class_<ScatteringPower, PyScatteringPower> cls(m, "ScatteringPower");
+    nb::class_<ScatteringPower, PyScatteringPower> cls(m, "ScatteringPower", intrusive_holder<ScatteringPower>(), nb::is_weak_referenceable());
     cls
         .def("GetScatteringFactor",
              [](ScatteringPower& sp, const ScatteringData& data, const int idx){
@@ -139,9 +139,9 @@ void wrap_scatteringpower(nb::module_& m)
         .def("Print",         [](ScatteringPower& sp) { sp.Print(); })
         .def("GetNbPar",      [](ScatteringPower& sp) { return sp.GetNbPar(); })
         .def("GetPar",        [](ScatteringPower& sp, const std::string& name) -> RefinablePar& {
-                                 return sp.GetPar(name); }, nb::rv_policy::reference_internal)
+                                 return sp.GetPar(name); })
         .def("GetPar",        [](ScatteringPower& sp, long i) -> RefinablePar& {
-                                 return sp.GetPar(i); }, nb::rv_policy::reference_internal)
+                                 return sp.GetPar(i); })
         .def("GetClockMaster",[](ScatteringPower& sp) -> const RefinableObjClock& {
                                  return sp.GetClockMaster(); }, nb::rv_policy::reference_internal)
         .def("__str__",       [](ScatteringPower& sp) { return sp.GetName(); })

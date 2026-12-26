@@ -7,7 +7,7 @@
 namespace nb = nanobind;
 using namespace ObjCryst;
 
-// RigidGroup is a typedef for std::set<MolAtom*>. The legacy Boost.Python
+// RigidGroup is a set of atoms, which it keeps alive. The legacy Boost.Python
 // binding registered RigidGroup with `bases<MolAtomSet>` so that it
 // inherited the full Python-set-like interface (add/discard/remove/update/
 // clear/__contains__/__getitem__/__len__) from a generic MolAtomSet wrapper
@@ -29,8 +29,7 @@ void _addRG(RigidGroup& rg, MolAtom& a)
 
 void _updateRG(RigidGroup& rg, nb::object other)
 {
-    std::set<MolAtom*> s = pyIterableToSet<MolAtom>(other);
-    rg.insert(s.begin(), s.end());
+    for (MolAtom* a : pyIterableToSet<MolAtom>(other)) rg.insert(a);
 }
 
 bool _containsRG(const RigidGroup& rg, MolAtom& a)
@@ -64,20 +63,20 @@ void _removeRG(RigidGroup& rg, MolAtom& a)
 
 void wrap_rigidgroup(nb::module_& m)
 {
-    nb::class_<RigidGroup>(m, "RigidGroup")
+    nb::class_<RigidGroup>(m, "RigidGroup", intrusive_holder<RigidGroup>(), nb::is_weak_referenceable())
         .def(nb::init<>())
         .def(nb::init<const RigidGroup&>())
         .def("GetName", &RigidGroup::GetName)
         .def("int_ptr", &RigidGroup::int_ptr)
         // Python-set-like interface (faithful to the legacy MolAtomSet
         // mixin -- see the file-level comment above).
-        .def("add", &_addRG, nb::keep_alive<1,2>())
+        .def("add", &_addRG)
         .def("clear", [](RigidGroup& rg){ rg.clear(); })
         .def("discard", &_discardRG)
         .def("remove", &_removeRG)
-        .def("update", &_updateRG, nb::keep_alive<1,2>())
+        .def("update", &_updateRG)
         .def("__contains__", &_containsRG)
-        .def("__getitem__", &_getItemRG, nb::rv_policy::reference_internal)
+        .def("__getitem__", &_getItemRG)
         .def("__len__", [](const RigidGroup& rg){ return rg.size(); })
         .def("__iter__", [](RigidGroup& rg){
             return nb::make_iterator(nb::find(nb::type<RigidGroup>()),

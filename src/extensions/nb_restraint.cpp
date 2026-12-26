@@ -8,6 +8,8 @@
 
 #include <ObjCryst/RefinableObj/RefinableObj.h>
 
+#include "nb_intrusive.hpp"
+
 namespace nb = nanobind;
 using namespace ObjCryst;
 
@@ -30,7 +32,8 @@ struct PyRestraint : Restraint {
 
 void wrap_restraint(nb::module_& m)
 {
-    nb::class_<Restraint, PyRestraint>(m, "Restraint")
+    nb::class_<Restraint, PyRestraint>(m, "Restraint",
+        intrusive_holder<Restraint>(), nb::is_weak_referenceable())
         .def(nb::init<>())
         .def(nb::init<const RefParType*>(), nb::arg("type"),
              nb::keep_alive<1, 2>())

@@ -17,45 +17,18 @@
 #include <ObjCryst/ObjCryst/ZScatterer.h>
 
 #include "helpers_nb.hpp"
-#include "nb_intrusive.hpp"
 
 namespace nb = nanobind;
 using namespace ObjCryst;
 
 namespace {
 
-// During the staged migration only these heap-owned types use intrusive
-// holders. The old policy remains in place for other types until their C++
-// ownership edges migrate. Real dynamic_casts are essential here: texture
-// corrections have the RefinableObj base at a nonzero offset.
-nb::object wrap_refinable_registry_value(RefinableObj& object, nb::handle owner = {})
-{
-    if (auto* p = dynamic_cast<Radiation*>(&object)) return wrap_intrusive(*p);
-    if (auto* p = dynamic_cast<TextureMarchDollase*>(&object)) return wrap_intrusive(*p);
-    if (auto* p = dynamic_cast<TextureEllipsoid*>(&object)) return wrap_intrusive(*p);
-    if (owner.is_valid())
-        return nb::cast(&object, nb::rv_policy::reference_internal, owner);
-    return nb::cast(&object, nb::rv_policy::reference);
-}
-
-// A lazy iterator over RefinableObjRegistry; direct nanobind pointer
-// iteration would skip the required adjusted casts above.
-struct RefinableRegistryIterator {
-    ObjRegistry<RefinableObj>* registry;
-    unsigned int index = 0;
-    bool exhausted = false;
-};
-
 template <class T>
 nb::list _getObjSlice(ObjRegistry<T>& reg, nb::slice s)
 {
     nb::list l;
-    for (auto it = reg.begin(); it != reg.end(); ++it) {
-        if constexpr (std::is_same_v<T, RefinableObj>)
-            l.append(wrap_refinable_registry_value(**it));
-        else
-            l.append(nb::cast(*it, nb::rv_policy::reference));
-    }
+    for (auto it = reg.begin(); it != reg.end(); ++it)
+        l.append(nb::cast(*it, nb::rv_policy::reference));
     // Apply slice using Python
     return nb::cast<nb::list>(nb::object(l).attr("__getitem__")(s));
 }
@@ -105,44 +78,17 @@ void wrapObjRegistry(nb::class_<ObjRegistry<T>>& c)
          nb::rv_policy::reference_internal)
     ;
 
-    if constexpr (std::is_same_v<T, RefinableObj>) {
-        nb::class_<RefinableRegistryIterator>(c, "iterator")
-            .def("__iter__", [](nb::handle self) { return self; })
-            .def("__next__", [](RefinableRegistryIterator& it) {
-                if (it.exhausted || it.index >= it.registry->GetNb()) {
-                    it.exhausted = true;
-                    throw nb::stop_iteration();
-                }
-                return wrap_refinable_registry_value(it.registry->GetObj(it.index++));
-            });
-        c.def("GetObj", [](nb::handle self, unsigned int i) {
-             return wrap_refinable_registry_value(nb::cast<ObjRegistry<T>&>(self).GetObj(i), self);
-         })
-         .def("GetObj", [](nb::handle self, const std::string& name) {
-             return wrap_refinable_registry_value(nb::cast<ObjRegistry<T>&>(self).GetObj(name), self);
-         })
-         .def("GetObj", [](nb::handle self, const std::string& name, const std::string& cls) {
-             return wrap_refinable_registry_value(nb::cast<ObjRegistry<T>&>(self).GetObj(name, cls), self);
-         })
-         .def("__getitem__", [](nb::handle self, unsigned int i) {
-             return wrap_refinable_registry_value(nb::cast<ObjRegistry<T>&>(self).GetObj(i), self);
-         })
-         .def("__iter__", [](ObjRegistry<T>& r) {
-             return RefinableRegistryIterator{&r};
-         }, nb::keep_alive<0,1>());
-    } else {
-        c.def("GetObj", nb::overload_cast<const unsigned int>(&ObjRegistry<T>::GetObj),
-              nb::rv_policy::reference_internal)
-         .def("GetObj", nb::overload_cast<const std::string&>(&ObjRegistry<T>::GetObj),
-              nb::rv_policy::reference_internal)
-         .def("GetObj", nb::overload_cast<const std::string&, const std::string&>(&ObjRegistry<T>::GetObj),
-              nb::rv_policy::reference_internal)
-         .def("__getitem__", nb::overload_cast<const unsigned int>(&ObjRegistry<T>::GetObj),
-              nb::rv_policy::reference_internal)
-         .def("__iter__", [](ObjRegistry<T>& r) {
-             return nb::make_iterator(nb::find(nb::type<ObjRegistry<T>>()), "iterator", r.begin(), r.end());
-         }, nb::keep_alive<0,1>());
-    }
+    c.def("GetObj", nb::overload_cast<const unsigned int>(&ObjRegistry<T>::GetObj),
+          nb::rv_policy::reference_internal)
+     .def("GetObj", nb::overload_cast<const std::string&>(&ObjRegistry<T>::GetObj),
+          nb::rv_policy::reference_internal)
+     .def("GetObj", nb::overload_cast<const std::string&, const std::string&>(&ObjRegistry<T>::GetObj),
+          nb::rv_policy::reference_internal)
+     .def("__getitem__", nb::overload_cast<const unsigned int>(&ObjRegistry<T>::GetObj),
+          nb::rv_policy::reference_internal)
+     .def("__iter__", [](ObjRegistry<T>& r) {
+         return nb::make_iterator(nb::find(nb::type<ObjRegistry<T>>()), "iterator", r.begin(), r.end());
+     }, nb::keep_alive<0,1>());
 }
 
 } // namespace

@@ -32,22 +32,20 @@ void _ImportFenskeHallZMatrix(ZScatterer& scatt, nb::object input, bool named)
 
 void wrap_zscatterer(nb::module_& m)
 {
-    nb::class_<ZScatterer, Scatterer, PyZScatterer>(m, "ZScatterer")
+    nb::class_<ZScatterer, Scatterer, PyZScatterer>(m, "ZScatterer", intrusive_holder<ZScatterer>())
         .def(nb::init<const ZScatterer&>(), nb::arg("old"))
         .def(nb::init<const std::string&, Crystal&, REAL, REAL, REAL,
                       REAL, REAL, REAL>(),
              nb::arg("name"), nb::arg("cryst"),
              nb::arg("x") = 0., nb::arg("y") = 0., nb::arg("z") = 0.,
-             nb::arg("phi") = 0., nb::arg("chi") = 0., nb::arg("psi") = 0.,
-             nb::keep_alive<1,3>())
+             nb::arg("phi") = 0., nb::arg("chi") = 0., nb::arg("psi") = 0.)
         .def("GetClassName", &ZScatterer::GetClassName)
         .def("AddAtom", &ZScatterer::AddAtom,
              nb::arg("name"), nb::arg("pow"),
              nb::arg("atomBond"), nb::arg("bondLength"),
              nb::arg("atomAngle"), nb::arg("bondAngle"),
              nb::arg("atomDihedral"), nb::arg("dihedralAngle"),
-             nb::arg("popu") = 1.0,
-             nb::keep_alive<1,3>())
+             nb::arg("popu") = 1.0)
         .def("GetPhi", &ZScatterer::GetPhi)
         .def("GetChi", &ZScatterer::GetChi)
         .def("GetPsi", &ZScatterer::GetPsi)

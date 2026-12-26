@@ -8,12 +8,11 @@ using namespace ObjCryst;
 
 void wrap_zatom(nb::module_& m)
 {
-    nb::class_<ZAtom>(m, "ZAtom")
+    nb::class_<ZAtom>(m, "ZAtom", intrusive_holder<ZAtom>(), nb::is_weak_referenceable())
         .def("GetClassName", &ZAtom::GetClassName)
         .def("GetName", &ZAtom::GetName)
         .def("SetName", &ZAtom::SetName)
-        .def("GetZScatterer", nb::overload_cast<>(&ZAtom::GetZScatterer),
-             nb::rv_policy::reference_internal)
+        .def("GetZScatterer", nb::overload_cast<>(&ZAtom::GetZScatterer))
         .def("GetZBondAtom", &ZAtom::GetZBondAtom)
         .def("GetZAngleAtom", &ZAtom::GetZAngleAtom)
         .def("GetZDihedralAngleAtom", &ZAtom::GetZDihedralAngleAtom)
@@ -21,13 +20,11 @@ void wrap_zatom(nb::module_& m)
         .def("GetZAngle", &ZAtom::GetZAngle)
         .def("GetZDihedralAngle", &ZAtom::GetZDihedralAngle)
         .def("GetOccupancy", &ZAtom::GetOccupancy)
-        .def("GetScatteringPower", &ZAtom::GetScatteringPower,
-             nb::rv_policy::reference_internal)
+        .def("GetScatteringPower", &ZAtom::GetScatteringPower)
         .def("SetZBondLength", &ZAtom::SetZBondLength)
         .def("SetZAngle", &ZAtom::SetZAngle)
         .def("SetZDihedralAngle", &ZAtom::SetZDihedralAngle)
         .def("SetOccupancy", &ZAtom::SetOccupancy)
-        .def("SetScatteringPower", &ZAtom::SetScatteringPower,
-             nb::keep_alive<1,2>())
+        .def("SetScatteringPower", &ZAtom::SetScatteringPower)
         ;
 }

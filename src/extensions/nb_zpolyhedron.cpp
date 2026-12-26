@@ -23,7 +23,7 @@ void wrap_zpolyhedron(nb::module_& m)
         .export_values()
         ;
 
-    nb::class_<ZPolyhedron, ZScatterer>(m, "ZPolyhedron")
+    nb::class_<ZPolyhedron, ZScatterer>(m, "ZPolyhedron", intrusive_holder<ZPolyhedron>())
         .def(nb::init<const ZPolyhedron&>())
         .def(nb::init<const RegularPolyhedraType, Crystal&, double, double, double,
                       const std::string&, const ScatteringPower*, const ScatteringPower*,
@@ -31,7 +31,6 @@ void wrap_zpolyhedron(nb::module_& m)
              nb::arg("type"), nb::arg("cryst"), nb::arg("x"), nb::arg("y"), nb::arg("z"),
              nb::arg("name"), nb::arg("centralAtomPow"), nb::arg("periphAtomPow"),
              nb::arg("centralPeriphDist"), nb::arg("ligandPopu") = 1.,
-             nb::arg("phi") = 0., nb::arg("chi") = 0., nb::arg("psi") = 0.,
-             nb::keep_alive<1,3>(), nb::keep_alive<1,8>(), nb::keep_alive<1,9>())
+             nb::arg("phi") = 0., nb::arg("chi") = 0., nb::arg("psi") = 0.)
         ;
 }

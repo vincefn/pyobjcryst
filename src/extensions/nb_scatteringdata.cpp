@@ -10,7 +10,6 @@
 #include <ObjCryst/CrystVector/CrystVector.h>
 
 #include "helpers_nb.hpp"
-#include "nb_intrusive.hpp"
 
 namespace nb = nanobind;
 using namespace ObjCryst;
@@ -49,7 +48,7 @@ void wrap_scatteringdata(nb::module_& m)
     m.attr("refpartype_scattdata_radiation")         = gpRefParTypeRadiation;
     m.attr("refpartype_scattdata_radiation_wavelength") = gpRefParTypeRadiationWavelength;
 
-    nb::class_<ScatteringData> cls(m, "ScatteringData");
+    nb::class_<ScatteringData> cls(m, "ScatteringData", intrusive_holder<ScatteringData>(), nb::is_weak_referenceable());
     cls
         .def("GenHKLFullSpace2",
              nb::overload_cast<const REAL, const bool>(&ScatteringData::GenHKLFullSpace2),
@@ -59,8 +58,7 @@ void wrap_scatteringdata(nb::module_& m)
              nb::arg("maxtheta"), nb::arg("unique") = false)
         .def("SetCrystal", &ScatteringData::SetCrystal)
         .def("GetCrystal",
-             nb::overload_cast<>(&ScatteringData::GetCrystal),
-             nb::rv_policy::reference_internal)
+             nb::overload_cast<>(&ScatteringData::GetCrystal))
         .def("HasCrystal", &ScatteringData::HasCrystal)
         .def("GetNbRefl",  &ScatteringData::GetNbRefl)
         .def("GetH",  [](ScatteringData& s){ return crystvec_to_array(s.GetH()); })
@@ -89,10 +87,7 @@ void wrap_scatteringdata(nb::module_& m)
                                    CrystVector_REAL out(mult.numElements());
                                    for (long i = 0; i < mult.numElements(); ++i) out(i) = mult(i);
                                    return crystvec_to_array(out); })
-        .def("GetRadiation", [](ScatteringData& owner) {
-            // Radiation is now heap-owned by C++ and shares its wrapper count.
-            return wrap_intrusive(const_cast<Radiation&>(owner.GetRadiation()));
-        })
+        .def("GetRadiation", &ScatteringData::GetRadiation)
         .def("GetRadiationType", &ScatteringData::GetRadiationType)
         .def("GetWavelength",    &_GetWavelength)
         .def("SetIsIgnoringImagScattFact", &ScatteringData::SetIsIgnoringImagScattFact)

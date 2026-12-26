@@ -356,7 +356,7 @@ void wrap_indexing(nb::module_& m)
         }, nb::keep_alive<0,1>())
         ;
 
-    nb::class_<CellExplorer, RefinableObj>(m, "CellExplorer")
+    nb::class_<CellExplorer, RefinableObj>(m, "CellExplorer", intrusive_holder<CellExplorer>())
         .def(nb::init<const PeakList&, const CrystalSystem, const unsigned int>(),
              nb::arg("dhkl"), nb::arg("lattice"), nb::arg("nbSpurious") = 0u,
              nb::keep_alive<1,2>())

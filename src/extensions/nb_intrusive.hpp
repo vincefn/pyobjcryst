@@ -1,17 +1,35 @@
-/* ObjCryst owns the counter; nanobind only associates its Python wrapper. */
+/*
+ * pyobjcryst nanobind port — reference counting shared by C++ and Python
+ *
+ * Objects derived from ObjCryst::IntrusiveBase have a single counter: once an
+ * object has a Python wrapper, each ObjCryst::ref<T> is a reference to this
+ * wrapper. An object and its wrapper therefore live as long as Python or
+ * another C++ object uses them, without nb::keep_alive or a return policy.
+ *
+ * This header must be included in every file which binds these types, since
+ * it changes how they are converted to Python.
+ */
 #ifndef PYOBJCRYST_NB_INTRUSIVE_HPP
 #define PYOBJCRYST_NB_INTRUSIVE_HPP
+
+#include <type_traits>
 
 #include <nanobind/nanobind.h>
 #include <ObjCryst/RefinableObj/IntrusiveRef.h>
 
 namespace nb = nanobind;
 
-// Register this with the exact class pointer type, including every virtual
-// or non-primary C++ base that is independently registered in nanobind.
-// A callback inherited from an unrelated/offset base cannot adjust 'this'.
-// Add only after all exposed instances of the type are heap-owned or
-// Python-constructed. Nanobind takes ownership on first wrapping.
+// Install the callbacks of the counter, before any object is wrapped.
+void install_intrusive_callbacks();
+
+// New reference to the unique wrapper of an object, created if necessary with
+// the registered type closest to the dynamic type. An object without any owner
+// (local variable, class member) is refused, unless new_object is true.
+// Returns nullptr with a Python exception set in case of error.
+PyObject* wrap_intrusive(const ObjCryst::IntrusiveBase& obj, bool new_object) noexcept;
+
+// Class annotation, needed for each bound class: T* is then the exact address
+// used by nanobind, even if IntrusiveBase is reached through a virtual base.
 template <class T>
 nb::intrusive_ptr<T> intrusive_holder()
 {
@@ -21,34 +39,53 @@ nb::intrusive_ptr<T> intrusive_holder()
     });
 }
 
-// The caller passes the correctly adjusted known C++ type. For C++-first
-// objects the containing C++ owner must still hold a ref<T>; for
-// Python-first objects the wrapper is already associated. Never use a
-// generic virtual-base cast that lets nanobind guess a dynamic offset.
-template <class T>
-nb::object wrap_intrusive(T& object)
-{
-    if (auto* wrapper = object.self_py())
-        return nb::borrow<nb::object>(wrapper);
-    if (!object.ref_count())
-        throw nb::value_error("Cannot take intrusive ownership of an unowned ObjCryst object");
-    nb::object wrapper = nb::cast(&object, nb::rv_policy::take_ownership);
-    if (object.self_py() != wrapper.ptr())
-        throw nb::value_error("Incorrect intrusive holder registration for ObjCryst object");
-    return wrapper;
-}
+namespace nanobind {
+namespace detail {
 
-inline void install_intrusive_callbacks()
+// Pointers and references give the unique wrapper, whatever the return policy.
+// Only a value returned by a function is moved to a new Python object.
+template <typename T>
+struct type_caster<T, enable_if_t<std::is_base_of_v<ObjCryst::IntrusiveBase, T>>>
+    : type_caster_base<T>
 {
-    ObjCryst::intrusive_init(
-        [](PyObject* obj) noexcept {
-            nb::gil_scoped_acquire gil;
-            Py_INCREF(obj);
-        },
-        [](PyObject* obj) noexcept {
-            nb::gil_scoped_acquire gil;
-            Py_DECREF(obj);
-        });
-}
+    template <typename U>
+    static handle from_cpp(U&& value, rv_policy policy, cleanup_list* cleanup) noexcept
+    {
+        if constexpr (std::is_pointer_v<std::remove_reference_t<U>>)
+        {
+            if (value == nullptr) return none().release();
+            return wrap_intrusive(*value, policy == rv_policy::automatic
+                                          || policy == rv_policy::take_ownership);
+        }
+        else if constexpr (std::is_lvalue_reference_v<U>)
+            return wrap_intrusive(value, false);
+        else
+            return type_caster_base<T>::from_cpp(std::forward<U>(value), policy, cleanup);
+    }
+};
+
+template <typename T> struct type_caster<ObjCryst::ref<T>>
+{
+    using Caster = make_caster<T>;
+    static constexpr bool IsClass = true;
+    NB_TYPE_CASTER(ObjCryst::ref<T>, Caster::Name)
+
+    bool from_python(handle src, uint32_t flags, cleanup_list* cleanup) noexcept
+    {
+        Caster caster;
+        if (!caster.from_python(src, flags, cleanup)) return false;
+        value = Value(caster.operator T*());
+        return true;
+    }
+
+    static handle from_cpp(const ObjCryst::ref<T>& obj, rv_policy policy,
+                           cleanup_list* cleanup) noexcept
+    {
+        return Caster::from_cpp(obj.get(), policy, cleanup);
+    }
+};
+
+} // namespace detail
+} // namespace nanobind
 
 #endif

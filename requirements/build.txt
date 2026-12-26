@@ -1,6 +1,6 @@
 compilers
 libboost-devel
-nanobind
+nanobind>=3.1
 numpy
 scikit-build-core
 setuptools-scm

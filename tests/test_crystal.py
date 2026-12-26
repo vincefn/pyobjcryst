@@ -250,5 +250,27 @@ def test_xml_input_keeps_held_scatterers(loadcifdata):
     assert [a.GetName() for a in held] == names
 
 
+def test_xml_input_restores_scattering_powers():
+    # Test XMLInput into a Crystal() with an equivalent scattering power
+    # Expected: The colour and fixed flag are those of the XML, and the
+    # previous scattering power stays valid.
+    from pyobjcryst.refinableobj import RefinableObj
+
+    crystal = Crystal(5, 5, 5, "P1")
+    power = ScatteringPowerAtom("O", "O", 1.0)
+    crystal.AddScatteringPower(power)
+    power.SetColour(1.0, 0.0, 0.0)
+    power.GetPar("Biso").SetIsFixed(False)
+    xml = crystal.xml()
+    power.SetColour(0.0, 0.0, 1.0)
+    power.GetPar("Biso").SetIsFixed(True)
+    RefinableObj.XMLInput(crystal, xml)
+    reloaded = crystal.GetScatteringPower("O")
+    assert reloaded is not power
+    assert tuple(reloaded.GetColourRGB()) == (1.0, 0.0, 0.0)
+    assert not reloaded.GetPar("Biso").IsFixed()
+    assert power.GetSymbol() == "O"
+
+
 if __name__ == "__main__":
     unittest.main()

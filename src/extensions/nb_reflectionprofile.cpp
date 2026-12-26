@@ -82,7 +82,7 @@ void _XMLInput(ReflectionProfile& rp, nb::object input, const XMLCrystTag& tag)
 
 void wrap_reflectionprofile(nb::module_& m)
 {
-    nb::class_<ReflectionProfile, RefinableObj, PyReflectionProfile>(m, "ReflectionProfile")
+    nb::class_<ReflectionProfile, RefinableObj, PyReflectionProfile>(m, "ReflectionProfile", intrusive_holder<ReflectionProfile>())
         .def("CreateCopy", &ReflectionProfile::CreateCopy,
              nb::rv_policy::take_ownership)
         .def("GetProfile", &_GetProfile,
@@ -99,7 +99,7 @@ void wrap_reflectionprofile(nb::module_& m)
         ;
 
     nb::class_<ReflectionProfilePseudoVoigt, ReflectionProfile>(
-        m, "ReflectionProfilePseudoVoigt")
+        m, "ReflectionProfilePseudoVoigt", intrusive_holder<ReflectionProfilePseudoVoigt>())
         .def(nb::init<>())
         .def(nb::init<const ReflectionProfilePseudoVoigt&>(), nb::arg("old"))
         .def("CreateCopy", &ReflectionProfilePseudoVoigt::CreateCopy,
@@ -113,7 +113,7 @@ void wrap_reflectionprofile(nb::module_& m)
         ;
 
     nb::class_<ReflectionProfilePseudoVoigtTCH, ReflectionProfile>(
-        m, "ReflectionProfilePseudoVoigtTCH")
+        m, "ReflectionProfilePseudoVoigtTCH", intrusive_holder<ReflectionProfilePseudoVoigtTCH>())
         .def(nb::init<>())
         .def(nb::init<const ReflectionProfilePseudoVoigtTCH&>(), nb::arg("old"))
         .def("CreateCopy", &ReflectionProfilePseudoVoigtTCH::CreateCopy,
@@ -135,8 +135,7 @@ void wrap_reflectionprofile(nb::module_& m)
         ;
 
     nb::class_<ReflectionProfileDoubleExponentialPseudoVoigt, ReflectionProfile>(
-        m, "ReflectionProfileDoubleExponentialPseudoVoigt",
-        nb::is_weak_referenceable())
+        m, "ReflectionProfileDoubleExponentialPseudoVoigt", intrusive_holder<ReflectionProfileDoubleExponentialPseudoVoigt>())
         .def(nb::init<>())
         .def(nb::init<const UnitCell&>(), nb::arg("cell"), nb::keep_alive<1, 2>())
         .def(nb::init<const ReflectionProfileDoubleExponentialPseudoVoigt&>(),
@@ -160,7 +159,7 @@ void wrap_reflectionprofile(nb::module_& m)
         ;
 
     nb::class_<ReflectionProfilePseudoVoigtAnisotropic, ReflectionProfile>(
-        m, "ReflectionProfilePseudoVoigtAnisotropic")
+        m, "ReflectionProfilePseudoVoigtAnisotropic", intrusive_holder<ReflectionProfilePseudoVoigtAnisotropic>())
         .def(nb::init<>())
         .def(nb::init<const ReflectionProfilePseudoVoigtAnisotropic&>(), nb::arg("old"))
         .def("CreateCopy", &ReflectionProfilePseudoVoigtAnisotropic::CreateCopy,

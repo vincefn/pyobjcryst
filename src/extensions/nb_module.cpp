@@ -9,7 +9,6 @@
 #include <ObjCryst/ObjCryst/General.h>
 #include <ObjCryst/RefinableObj/RefinableObj.h>
 
-#include "nb_release_hooks.hpp"
 #include "nb_intrusive.hpp"
 
 namespace nb = nanobind;
@@ -143,7 +142,4 @@ NB_MODULE(_pyobjcryst, m)
     wrap_radiation(m);
     wrap_zatom(m);
     wrap_zpolyhedron(m);
-
-    // Let Python wrappers own sub-objects released by ObjCryst
-    install_release_hooks();
 }

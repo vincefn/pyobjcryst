@@ -26,11 +26,10 @@ using namespace ObjCryst;
 // therefore repeats the same rebinding itself (see nb_powderpatterndiffraction.cpp).
 void wrap_powderpatterncomponent(nb::module_& m)
 {
-    nb::class_<PowderPatternComponent> cls(m, "PowderPatternComponent");
+    nb::class_<PowderPatternComponent> cls(m, "PowderPatternComponent", intrusive_holder<PowderPatternComponent>(), nb::is_weak_referenceable());
     cls
         .def("GetParentPowderPattern",
-             nb::overload_cast<>(&PowderPatternComponent::GetParentPowderPattern),
-             nb::rv_policy::reference_internal)
+             nb::overload_cast<>(&PowderPatternComponent::GetParentPowderPattern))
         .def("GetName", [](PowderPatternComponent& c) -> std::string {
                             return static_cast<RefinableObj&>(c).GetName(); })
         .def("SetName", [](PowderPatternComponent& c, const std::string& n) {

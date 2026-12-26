@@ -20,9 +20,8 @@ MolAtom& _GetAtom(MolBondAngle& mb, size_t i)
 
 void wrap_molbondangle(nb::module_& m)
 {
-    nb::class_<MolBondAngle, Restraint>(m, "MolBondAngle")
-        .def("GetMolecule", nb::overload_cast<>(&MolBondAngle::GetMolecule),
-             nb::rv_policy::reference_internal)
+    nb::class_<MolBondAngle, Restraint>(m, "MolBondAngle", intrusive_holder<MolBondAngle>())
+        .def("GetMolecule", nb::overload_cast<>(&MolBondAngle::GetMolecule))
         .def("GetName", &MolBondAngle::GetName)
         .def("GetLogLikelihood", nb::overload_cast<>(&MolBondAngle::GetLogLikelihood, nb::const_))
         .def("GetLogLikelihood",
@@ -34,20 +33,17 @@ void wrap_molbondangle(nb::module_& m)
         .def("SetAngle0",     &MolBondAngle::SetAngle0)
         .def("SetAngleDelta", &MolBondAngle::SetAngleDelta)
         .def("SetAngleSigma", &MolBondAngle::SetAngleSigma)
-        .def("GetAtom1", nb::overload_cast<>(&MolBondAngle::GetAtom1),
-             nb::rv_policy::reference_internal)
-        .def("GetAtom2", nb::overload_cast<>(&MolBondAngle::GetAtom2),
-             nb::rv_policy::reference_internal)
-        .def("GetAtom3", nb::overload_cast<>(&MolBondAngle::GetAtom3),
-             nb::rv_policy::reference_internal)
-        .def("SetAtom1", &MolBondAngle::SetAtom1, nb::keep_alive<1,2>())
-        .def("SetAtom2", &MolBondAngle::SetAtom2, nb::keep_alive<1,2>())
-        .def("SetAtom3", &MolBondAngle::SetAtom3, nb::keep_alive<1,2>())
+        .def("GetAtom1", nb::overload_cast<>(&MolBondAngle::GetAtom1))
+        .def("GetAtom2", nb::overload_cast<>(&MolBondAngle::GetAtom2))
+        .def("GetAtom3", nb::overload_cast<>(&MolBondAngle::GetAtom3))
+        .def("SetAtom1", &MolBondAngle::SetAtom1)
+        .def("SetAtom2", &MolBondAngle::SetAtom2)
+        .def("SetAtom3", &MolBondAngle::SetAtom3)
         .def_prop_ro("Angle", &MolBondAngle::GetAngle)
         .def_prop_rw("Angle0", &MolBondAngle::GetAngle0, &MolBondAngle::SetAngle0)
         .def_prop_rw("AngleDelta", &MolBondAngle::GetAngleDelta, &MolBondAngle::SetAngleDelta)
         .def_prop_rw("AngleSigma", &MolBondAngle::GetAngleSigma, &MolBondAngle::SetAngleSigma)
-        .def("__getitem__", &_GetAtom, nb::rv_policy::reference_internal)
+        .def("__getitem__", &_GetAtom)
         // Iterate over the atoms involved (present in the legacy
         // Boost.Python binding via MolBondAngle::begin()/end()).
         .def("__iter__", [](MolBondAngle& mb){
