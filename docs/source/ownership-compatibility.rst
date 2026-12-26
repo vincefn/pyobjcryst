@@ -226,7 +226,7 @@ What was tested
      - Now
    * - pyobjcryst tests, macOS arm64, Python 3.12
      - 224 pass
-     - 271 pass, 47 are new
+     - 283 pass, 47 are new
    * - Same, Linux x86-64, Python 3.15 (GitHub)
      - not run
      - 256 pass
