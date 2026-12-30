@@ -438,7 +438,7 @@ def test_components_without_powder_pattern(no_gc, computed):
         background.GetPowderPatternCalc,
         background.OptimizeBayesianBackground,
     ):
-        with pytest.raises(ObjCrystException, match="live parent pattern"):
+        with pytest.raises(ObjCrystException, match="which was deleted"):
             function()
     # The data of the components themselves are still available
     assert diffraction.GetProfile() is diffraction.GetProfile()
@@ -455,7 +455,7 @@ def test_refined_powder_pattern_stays_for_its_components(no_gc):
     assert diffraction.GetPowderPatternCalc().size == 501
     del lsq
     assert ref() is None
-    with pytest.raises(ObjCrystException, match="live parent pattern"):
+    with pytest.raises(ObjCrystException, match="which was deleted"):
         diffraction.GetPowderPatternCalc()
 
 
