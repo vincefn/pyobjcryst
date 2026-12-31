@@ -16,7 +16,6 @@
 #include <ObjCryst/ObjCryst/Crystal.h>
 #include <ObjCryst/ObjCryst/DiffractionDataSingleCrystal.h>
 #include <ObjCryst/ObjCryst/PowderPattern.h>
-#include <ObjCryst/ObjCryst/ProjectRootRegistration.h>
 #include <ObjCryst/RefinableObj/GlobalOptimObj.h>
 
 #include "helpers_nb.hpp"
@@ -29,13 +28,14 @@ namespace {
 void publish_root(RefinableObj& root)
 {
     if (auto* c = dynamic_cast<Crystal*>(&root))
-        detail::RegisterProjectRoot(*c, gCrystalRegistry);
+        gCrystalRegistry.Register(*c);
     else if (auto* p = dynamic_cast<PowderPattern*>(&root))
-        detail::RegisterProjectRoot(*p, gPowderPatternRegistry);
+        gPowderPatternRegistry.Register(*p);
     else if (auto* d = dynamic_cast<DiffractionDataSingleCrystal*>(&root))
-        detail::RegisterProjectRoot(*d, gDiffractionDataSingleCrystalRegistry);
+        gDiffractionDataSingleCrystalRegistry.Register(*d);
     else
         throw ObjCrystException("Cannot register an object of class " + root.GetClassName());
+    gTopRefinableObjRegistry.Register(root);
 }
 
 } // namespace

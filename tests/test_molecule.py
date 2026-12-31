@@ -935,5 +935,27 @@ def test_remove_atom_keeps_held_wrappers_valid():
     assert dihedral.GetAtom2().GetName() == "C1"
 
 
+def test_removed_parts_keep_molecule():
+    # Test the parts removed from a molecule, which still exists
+    # Expected: They can still be used, and still give their molecule.
+    crystal = Crystal(8, 8, 8, "P1")
+    power = ScatteringPowerAtom("C", "C", 1.0)
+    crystal.AddScatteringPower(power)
+    molecule = Molecule(crystal, "mol")
+    for i in range(4):
+        molecule.AddAtom(1.5 * i, 0.3 * (i % 2), 0, power, f"C{i}")
+    atoms = [molecule.GetAtom(i) for i in range(4)]
+    molecule.AddBond(atoms[0], atoms[1], 1.5, 0.01, 0.02)
+    molecule.AddBondAngle(atoms[0], atoms[1], atoms[2], 2.0, 0.01, 0.02)
+    parts = [molecule.GetBond(0), molecule.GetBondAngle(0), atoms[0]]
+    molecule.RemoveAtom(atoms[0])
+    assert molecule.GetNbBonds() == 0
+    assert molecule.GetNbBondAngles() == 0
+    for part in parts:
+        assert part.GetMolecule() is molecule
+    parts[0].SetAtom2(atoms[3])
+    assert parts[0].GetName() == "C0-C3"
+
+
 if __name__ == "__main__":
     unittest.main()

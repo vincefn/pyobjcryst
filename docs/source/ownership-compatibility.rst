@@ -173,7 +173,12 @@ Other changes
 
 * The value of a parameter deleted with its object raises an
   ``ObjCrystException``, instead of a ``TypeError`` with a ``RuntimeWarning``.
+* All the parameters are ``RefinablePar`` objects. Before, those created in C++ were
+  ``_RefinablePar``, which is now another name for the same class.
 * Objects removed from their parent stay valid, and can be added again.
+* ``crystal.XMLInput()`` always replaces the scattering powers: use
+  ``crystal.GetScatteringPower()`` again after it. Before, an equivalent one was
+  kept in some cases, but ignored the colour and fixed parameters of the XML.
 * A copied ``Atom`` keeps its scattering power, but no longer the original atom.
 * An error while loading an XML file leaves no object in the global registries.
   Before, the crystals already read stayed there.
@@ -226,7 +231,7 @@ What was tested
      - Now
    * - pyobjcryst tests, macOS arm64, Python 3.12
      - 224 pass
-     - 271 pass, 47 are new
+     - 283 pass, 47 are new
    * - Same, Linux x86-64, Python 3.15 (GitHub)
      - not run
      - 256 pass

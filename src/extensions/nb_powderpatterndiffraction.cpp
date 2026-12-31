@@ -24,14 +24,7 @@ namespace {
 void SetProfileCopy(PowderPatternDiffraction& pdiff,
                     const ReflectionProfile& profile)
 {
-    ObjCryst::ref<ReflectionProfile> copy(profile.CreateCopy());
-    // The TOF profile needs a unit cell to compute d_hkl, as in
-    // PowderPatternDiffraction::SetCrystal and XMLInput.
-    auto* tofprofile =
-        dynamic_cast<ReflectionProfileDoubleExponentialPseudoVoigt*>(copy.get());
-    if (tofprofile != nullptr && pdiff.HasCrystal())
-        tofprofile->SetUnitCell(pdiff.GetCrystal());
-    pdiff.SetProfile(copy.get());
+    pdiff.SetProfile(profile.CreateCopy());
 }
 
 // PowderPatternDiffraction has no public accessor for its texture

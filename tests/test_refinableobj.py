@@ -192,6 +192,7 @@ class TestRefinablePar(unittest.TestCase):
         # Get a parameter created from c++
         par = c.GetPar("a")
         self.assertAlmostEqual(3.52, par.GetValue())
+        self.assertIs(type(par), RefinablePar)
 
         # pass a parameter and pass it into c++
         c.AddPar(self.testpar)

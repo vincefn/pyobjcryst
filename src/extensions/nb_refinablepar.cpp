@@ -12,30 +12,6 @@
 namespace nb = nanobind;
 using namespace ObjCryst;
 
-namespace {
-
-// Parameter created from Python, with its own value
-class PyRefinablePar : public RefinablePar
-{
-public:
-    PyRefinablePar(const std::string& name, double value,
-                   const double min, const double max,
-                   const RefParType* type,
-                   RefParDerivStepModel derivMode = REFPAR_DERIV_STEP_RELATIVE,
-                   const bool hasLimits = true,
-                   const bool isFixed = false,
-                   const bool isUsed = true,
-                   const bool isPeriodic = false,
-                   const REAL humanScale = 1.,
-                   REAL period = 1.)
-    {
-        this->InitOwnedValue(name, value, min, max, type, derivMode,
-                             hasLimits, isFixed, isUsed, isPeriodic, humanScale, period);
-    }
-};
-
-} // namespace
-
 void wrap_refinablepar(nb::module_& m)
 {
     nb::enum_<RefParDerivStepModel>(m, "RefParDerivStepModel")
@@ -44,9 +20,22 @@ void wrap_refinablepar(nb::module_& m)
         .export_values()
         ;
 
-    // C++-created RefinablePar (no init from python)
-    nb::class_<RefinablePar, Restraint>(m, "_RefinablePar",
+    nb::class_<RefinablePar, Restraint>(m, "RefinablePar",
                                         intrusive_holder<RefinablePar>())
+        // A parameter created from Python has its own value
+        .def(nb::init<const std::string&, REAL, REAL, REAL,
+                      const RefParType*, RefParDerivStepModel,
+                      bool, bool, bool, bool, REAL, REAL>(),
+             nb::arg("name"), nb::arg("value"), nb::arg("min"), nb::arg("max"),
+             nb::arg("type"),
+             nb::arg("derivMode") = REFPAR_DERIV_STEP_RELATIVE,
+             nb::arg("hasLimits") = true,
+             nb::arg("isFixed") = false,
+             nb::arg("isUsed") = true,
+             nb::arg("isPeriodic") = false,
+             nb::arg("humanScale") = 1.,
+             nb::arg("period") = 1.,
+             nb::keep_alive<1, 6>())
         .def("GetValue",   &RefinablePar::GetValue)
         .def("SetValue",   &RefinablePar::SetValue)
         .def("GetHumanValue", &RefinablePar::GetHumanValue)
@@ -92,22 +81,6 @@ void wrap_refinablepar(nb::module_& m)
         .def_prop_rw("value", &RefinablePar::GetValue, &RefinablePar::SetValue)
         ;
 
-    // Python-created RefinablePar
-    nb::class_<PyRefinablePar, RefinablePar>(m, "RefinablePar",
-                                             intrusive_holder<PyRefinablePar>())
-        .def(nb::init<const std::string&, double, const REAL, const double,
-                      const RefParType*, RefParDerivStepModel,
-                      const bool, const bool, const bool, const bool,
-                      const double, double>(),
-             nb::arg("name"), nb::arg("value"), nb::arg("min"), nb::arg("max"),
-             nb::arg("type"),
-             nb::arg("derivMode") = REFPAR_DERIV_STEP_RELATIVE,
-             nb::arg("hasLimits") = true,
-             nb::arg("isFixed") = false,
-             nb::arg("isUsed") = true,
-             nb::arg("isPeriodic") = false,
-             nb::arg("humanScale") = 1.,
-             nb::arg("period") = 1.,
-             nb::keep_alive<1, 6>())
-        ;
+    // Previous name of the class for the parameters created in C++
+    m.attr("_RefinablePar") = m.attr("RefinablePar");
 }
