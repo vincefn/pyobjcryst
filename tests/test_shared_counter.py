@@ -625,6 +625,18 @@ def test_xml_optimizer_keeps_its_objects(project):
     assert registered() == before
 
 
+def test_xml_uses_the_last_existing_crystal():
+    # Several existing crystals can have the name used by the file.
+    crystals = [Crystal(5, 6, 7, "P1") for i in range(2)]
+    for crystal in crystals:
+        crystal.SetName("same")
+    xml = b"""<ObjCryst>
+        <DiffractionDataSingleCrystal Name="data" Crystal="same">
+        </DiffractionDataSingleCrystal></ObjCryst>"""
+    (data,) = xml_cryst_file_load_all_object(io.BytesIO(xml))
+    assert data.GetCrystal() is crystals[1]
+
+
 def test_xml_gz(project, tmp_path, no_gc):
     path = str(tmp_path / "project.xmlgz")
     with open(project, "rb") as xml, gzip.open(path, "wb") as xmlgz:
@@ -721,7 +733,7 @@ def test_cif_with_several_powder_patterns(no_gc):
         try:
             xml_cryst_file_load_all_object(io.BytesIO(text.encode()))
             raise AssertionError("the file should not be accepted")
-        except RuntimeError as error:
+        except ObjCrystException as error:
             assert "invalid ObjCryst XML" in str(error)
         assert len(gCrystalRegistry) == len(gPowderPatternRegistry) == 0
         """,
@@ -739,6 +751,7 @@ def test_loaded_files_and_clean_exit(tmp_path, script):
     head = f"""
         import gc, io
         import numpy as np
+        from pyobjcryst import ObjCrystException
         from pyobjcryst.crystal import create_crystal_from_cif
         from pyobjcryst.globaloptim import MonteCarlo
         from pyobjcryst.globals import *
