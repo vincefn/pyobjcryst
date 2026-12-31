@@ -455,7 +455,8 @@ def test_refined_powder_pattern_stays_for_its_components(no_gc):
     assert diffraction.GetPowderPatternCalc().size == 501
     del lsq
     assert ref() is None
-    with pytest.raises(ObjCrystException, match="which was deleted"):
+    message = "PowderPatternDiffraction.* needs its PowderPattern, which was"
+    with pytest.raises(ObjCrystException, match=message):
         diffraction.GetPowderPatternCalc()
 
 
